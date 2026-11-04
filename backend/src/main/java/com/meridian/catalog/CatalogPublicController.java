@@ -53,6 +53,10 @@ public class CatalogPublicController {
     public CourseDetailDto course(@PathVariable Long id) {
         java.util.UUID viewer = currentUser.optionalUserId();
         CourseDetailDto detail = catalogService.getCourseDetail(id, viewer);
+        // Buổi đang ẩn chỉ người sửa được khóa mới thấy (trang soạn khóa dùng chung API này).
+        if (!accessGuard.canManage(viewer, id)) {
+            detail = detail.withoutHiddenSections();
+        }
         // Giới thiệu + đề cương vẫn công khai; video / phụ đề chỉ cho người đã ghi danh hoặc phụ trách khóa.
         return accessGuard.canAccessContent(viewer, id) ? detail : detail.outlineOnly();
     }
@@ -61,6 +65,9 @@ public class CatalogPublicController {
     public List<SectionDto> sections(@PathVariable Long id) {
         java.util.UUID viewer = currentUser.optionalUserId();
         List<SectionDto> sections = catalogService.listSections(id, viewer);
+        if (!accessGuard.canManage(viewer, id)) {
+            sections = sections.stream().filter(s -> !s.hidden()).toList();
+        }
         return accessGuard.canAccessContent(viewer, id) ? sections : sections.stream().map(SectionDto::outline).toList();
     }
 }

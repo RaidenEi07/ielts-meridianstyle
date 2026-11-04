@@ -136,7 +136,17 @@ public class QuizService {
      * khớp cách chấm điểm từng phần — mọi dạng khác giữ mặc định 1 như cũ.
      * Chỉ áp dụng cho lần gắn MỚI, không đụng tới các quiz_questions đã có.
      */
+    /**
+     * Điểm khi gắn câu vào đề mà không nhập điểm: "Điểm mặc định" người soạn đã đặt trong ngân hàng (khác 1 —
+     * 1 là giá trị sẵn có của cột, coi như chưa đặt); nếu chưa đặt thì điền khuyết = số ô, trắc nghiệm nhiều
+     * đáp án = số đáp án đúng, còn lại 1. Trước đây điểm mặc định bị bỏ qua hoàn toàn (tự luận 9 điểm vào đề
+     * thành 1 điểm).
+     */
     private BigDecimal defaultMarkFor(Question q) {
+        if (q.getDefaultMark() != null && q.getDefaultMark().compareTo(BigDecimal.ONE) != 0
+                && q.getDefaultMark().signum() > 0) {
+            return q.getDefaultMark();
+        }
         var detail = questionService.getQuestion(q.getId());
         int count = switch (detail.type()) {
             case "CLOZE" -> detail.clozeSubAnswers().size();

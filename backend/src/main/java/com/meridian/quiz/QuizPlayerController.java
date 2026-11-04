@@ -1,6 +1,7 @@
 package com.meridian.quiz;
 
 import com.meridian.catalog.CourseAccessGuard;
+import com.meridian.common.ApiException;
 import com.meridian.quiz.dto.AttemptDtos.AttemptPlayer;
 import com.meridian.quiz.dto.AttemptDtos.AttemptResult;
 import com.meridian.quiz.dto.AttemptDtos.AttemptSummary;
@@ -66,7 +67,10 @@ public class QuizPlayerController {
     @PatchMapping("/api/attempts/{id}/answers")
     public ResponseEntity<Void> saveAnswer(@PathVariable Long id,
             @Valid @RequestBody AttemptRequests.SaveAnswer req) {
-        attemptService.saveAnswer(uid(), id, req);
+        // Báo lỗi ở đây (ngoài transaction) để bài vừa được tự nộp không bị rollback.
+        if (!attemptService.saveAnswer(uid(), id, req)) {
+            throw ApiException.badRequest("Đã hết giờ — bài được tự động nộp");
+        }
         return ResponseEntity.noContent().build();
     }
 

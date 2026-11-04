@@ -65,9 +65,13 @@ public class RbacService {
         List<User> users = (search == null || search.isBlank())
                 ? userRepository.findAll()
                 : userRepository.search(search.trim());
+        // Vai trò của cả danh sách lấy trong 1 truy vấn (trước đây 1 truy vấn cho mỗi tài khoản).
+        Map<UUID, List<RoleAssignmentDto>> rolesByUser = users.isEmpty() ? Map.of()
+                : roleAssignmentRepository.findByUserIdIn(users.stream().map(User::getId).toList()).stream()
+                        .collect(Collectors.groupingBy(ra -> ra.getUser().getId(),
+                                Collectors.mapping(RoleAssignmentDto::from, Collectors.toList())));
         return users.stream()
-                .map(u -> AdminUserDto.from(u, roleAssignmentRepository.findByUserId(u.getId())
-                        .stream().map(RoleAssignmentDto::from).toList()))
+                .map(u -> AdminUserDto.from(u, rolesByUser.getOrDefault(u.getId(), List.of())))
                 .toList();
     }
 

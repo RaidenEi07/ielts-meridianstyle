@@ -1,5 +1,6 @@
 package com.meridian.vocab;
 
+import com.meridian.common.ApiException;
 import com.meridian.security.CurrentUserProvider;
 import com.meridian.vocab.dto.VocabDtos.AdminVocabRecordingDto;
 import com.meridian.vocab.dto.VocabDtos.CreateVocabSetRequest;
@@ -61,7 +62,11 @@ public class VocabAdminController {
 
     @PutMapping("/recordings/{recordingId}/rating")
     public ResponseEntity<Void> rate(@PathVariable Long recordingId, @RequestBody Map<String, Integer> body) {
-        recordingService.rateRecording(currentUser.require().id(), recordingId, body.get("starRating"));
+        Integer stars = body == null ? null : body.get("starRating");
+        if (stars == null) {
+            throw ApiException.badRequest("Thiếu số sao (starRating)");
+        }
+        recordingService.rateRecording(currentUser.require().id(), recordingId, stars);
         return ResponseEntity.noContent().build();
     }
 }

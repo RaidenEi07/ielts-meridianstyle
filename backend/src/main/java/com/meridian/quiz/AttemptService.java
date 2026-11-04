@@ -137,13 +137,20 @@ public class AttemptService {
         return playerView(attempt.getQuiz(), attempt);
     }
 
+    /**
+     * Lưu đáp án của một câu.
+     *
+     * @return false nếu lượt đã hết giờ: bài được tự nộp và chấm (đã lưu), đáp án này KHÔNG được ghi.
+     *     Không ném lỗi ở đây — ném ApiException trong transaction này sẽ rollback luôn việc tự nộp,
+     *     để lượt kẹt ở "đang làm" (cùng kiểu lỗi đã gặp ở submit()). Controller báo lỗi sau khi commit.
+     */
     @Transactional
-    public void saveAnswer(UUID uid, Long attemptId, AttemptRequests.SaveAnswer req) {
+    public boolean saveAnswer(UUID uid, Long attemptId, AttemptRequests.SaveAnswer req) {
         QuizAttempt attempt = requireOwnedAttempt(uid, attemptId);
         ensureInProgress(attempt);
         if (isExpired(attempt)) {
             finalizeAttempt(attempt);
-            throw ApiException.badRequest("Đã hết giờ — bài được tự động nộp");
+            return false;
         }
         QuizAttemptAnswer answer = answerRepository
                 .findByAttemptIdAndQuizQuestionId(attemptId, req.quizQuestionId())
@@ -155,6 +162,23 @@ public class AttemptService {
                 });
         answer.setResponse(toJson(req.response()));
         answerRepository.save(answer);
+        return true;
+    }
+
+    /**
+     * Tự nộp + chấm một lượt đã quá hạn mà học viên bỏ dở (đóng trình duyệt, mất mạng). Chạy định kỳ từ
+     * {@link ExpiredAttemptCloser}, mỗi lượt một transaction riêng để một lượt lỗi không chặn các lượt khác.
+     *
+     * @return true nếu lượt vừa được đóng
+     */
+    @Transactional
+    public boolean finalizeIfExpired(Long attemptId) {
+        QuizAttempt attempt = attemptRepository.findById(attemptId).orElse(null);
+        if (attempt == null || attempt.getStatus() != AttemptStatus.IN_PROGRESS || !isExpired(attempt)) {
+            return false;
+        }
+        finalizeAttempt(attempt);
+        return true;
     }
 
     @Transactional

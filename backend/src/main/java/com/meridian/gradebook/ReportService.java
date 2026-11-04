@@ -628,9 +628,13 @@ public class ReportService {
     @Transactional(readOnly = true)
     public SystemAnalytics systemAnalytics(UUID uid) {
         permissionService.requireSystemCapability(uid, "report:viewlive");
+        // Doanh thu chỉ dành cho quản trị viên hệ thống: giáo viên (có report:viewlive) vẫn xem số người dùng,
+        // khóa học, ghi danh, lượt thi nhưng không thấy doanh thu (quyết định của chủ dự án 04/11/2026).
+        boolean showRevenue = permissionService.hasSystemCapability(uid, "system:manage");
 
-        List<Enrollment> enrollments = enrollmentRepository.findAll();
-        BigDecimal revenue = BigDecimal.ZERO;
+        // Tính trong CSDL thay vì tải toàn bộ ghi danh, và bỏ qua khóa đã xóa (đọc khóa đã xóa qua
+        // ghi danh từng làm API này lỗi 500 ngay khi admin xóa một khóa còn học viên).
+        BigDecimal revenue = showRevenue ? enrollmentRepository.sumPriceOfLiveCourses() : null;
 
         // 6 tháng gần nhất
         Map<String, long[]> monthCount = new LinkedHashMap<>();
@@ -643,21 +647,22 @@ public class ReportService {
             monthCount.put(key, new long[] {0});
             monthRevenue.put(key, BigDecimal.ZERO);
         }
-        for (Enrollment e : enrollments) {
-            BigDecimal price = e.getCourse().getPrice();
-            revenue = revenue.add(price);
-            String key = YearMonth.from(e.getEnrolledAt().atOffset(ZoneOffset.UTC)).toString();
+        Instant since = now.minusMonths(5).atDay(1).atStartOfDay(ZoneOffset.UTC).toInstant();
+        for (Object[] row : enrollmentRepository.enrolledAtAndPriceSince(since)) {
+            Instant enrolledAt = (Instant) row[0];
+            BigDecimal price = row[1] == null ? BigDecimal.ZERO : (BigDecimal) row[1];
+            String key = YearMonth.from(enrolledAt.atOffset(ZoneOffset.UTC)).toString();
             if (monthCount.containsKey(key)) {
                 monthCount.get(key)[0]++;
                 monthRevenue.put(key, monthRevenue.get(key).add(price));
             }
         }
         List<MonthlyPoint> monthly = months.stream()
-                .map(m -> new MonthlyPoint(m, monthCount.get(m)[0], monthRevenue.get(m)))
+                .map(m -> new MonthlyPoint(m, monthCount.get(m)[0], showRevenue ? monthRevenue.get(m) : null))
                 .toList();
 
         return new SystemAnalytics(userRepository.count(), courseRepository.count(),
-                enrollmentRepository.count(), quizRepository.count(),
+                enrollmentRepository.countInLiveCourses(), quizRepository.count(),
                 attemptRepository.count(), revenue, monthly);
     }
 

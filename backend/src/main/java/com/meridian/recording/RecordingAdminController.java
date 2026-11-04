@@ -1,5 +1,6 @@
 package com.meridian.recording;
 
+import com.meridian.common.ApiException;
 import com.meridian.recording.dto.AdminLessonRecordingDto;
 import com.meridian.security.CurrentUserProvider;
 import java.util.List;
@@ -34,7 +35,11 @@ public class RecordingAdminController {
     @PutMapping("/{recordingId}/rating")
     public ResponseEntity<Void> rate(@PathVariable Long recordingId,
             @RequestBody Map<String, Integer> body) {
-        recordingService.rateRecording(currentUser.require().id(), recordingId, body.get("starRating"));
+        Integer stars = body == null ? null : body.get("starRating");
+        if (stars == null) {
+            throw ApiException.badRequest("Thiếu số sao (starRating)");
+        }
+        recordingService.rateRecording(currentUser.require().id(), recordingId, stars);
         return ResponseEntity.noContent().build();
     }
 }

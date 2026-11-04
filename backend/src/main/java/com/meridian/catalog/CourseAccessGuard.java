@@ -54,6 +54,16 @@ public class CourseAccessGuard {
                 || permissionService.hasCapability(userId, "report:viewlive", ctx);
     }
 
+    /** Người được sửa khóa (course:manage tại context của khóa) — thấy cả buổi học đang ẩn để chỉnh sửa. */
+    public boolean canManage(UUID userId, Long courseId) {
+        if (userId == null) {
+            return false;
+        }
+        return courseRepository.findById(courseId).map(c -> permissionService.hasCapability(userId, "course:manage",
+                c.getContext() != null ? c.getContext().getId() : contextService.requireSystemContext().getId()))
+                .orElse(false);
+    }
+
     public boolean canAccessContent(UUID userId, Long courseId) {
         return courseRepository.findById(courseId).map(c -> canAccessContent(userId, c)).orElse(false);
     }

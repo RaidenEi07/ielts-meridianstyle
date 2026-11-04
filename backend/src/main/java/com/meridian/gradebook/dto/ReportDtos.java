@@ -81,6 +81,7 @@ public final class ReportDtos {
             List<QuizReportRow> rows) {
     }
 
+    /** revenue = null khi người xem không phải quản trị viên hệ thống (không được xem doanh thu). */
     public record MonthlyPoint(String month, long enrollments, BigDecimal revenue) {
     }
 
@@ -174,6 +175,7 @@ public final class ReportDtos {
             List<SectionGradebookStudentRow> students) {
     }
 
+    /** totalRevenue (và revenue từng tháng) = null với người không có system:manage — vd giáo viên. */
     public record SystemAnalytics(
             long totalUsers,
             long totalCourses,

@@ -51,6 +51,14 @@ public record CourseDetailDto(
     }
 
     /** Bản cho người chưa được ghi danh: giữ giới thiệu + tên các buổi, bỏ đường dẫn video / phụ đề. */
+    /** Bỏ các buổi đang ẩn — cho người không phụ trách khóa (trước đây tên buổi ẩn vẫn lộ qua API công khai). */
+    public CourseDetailDto withoutHiddenSections() {
+        return new CourseDetailDto(id, title, shortname, summary, status, coverImageUrl, price, categoryId,
+                categoryName, audienceGroup, examTemplateCode, contextId, enrolledCount,
+                sections.stream().filter(s -> !s.hidden()).toList(), descriptionHtml, objectives,
+                prerequisites, canAccessContent);
+    }
+
     public CourseDetailDto outlineOnly() {
         return new CourseDetailDto(id, title, shortname, summary, status, coverImageUrl, price, categoryId,
                 categoryName, audienceGroup, examTemplateCode, contextId, enrolledCount,
