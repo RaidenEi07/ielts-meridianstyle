@@ -177,7 +177,7 @@ export default function AdminStudentsPage() {
       <PageHeader title="Theo dõi học sinh" backHref="/dashboard" backLabel="Bảng điều khiển" />
 
       <main className="mx-auto max-w-4xl space-y-6 px-6 py-8">
-        <div className="flex items-center justify-between">
+        <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl font-bold">Học sinh ({students.length})</h1>
           <form
             onSubmit={(e) => {
@@ -251,7 +251,7 @@ export default function AdminStudentsPage() {
           </div>
         )}
 
-        <div className="overflow-hidden rounded-card border border-border bg-surface">
+        <div className="overflow-x-auto rounded-card border border-border bg-surface">
           <table className="w-full text-left text-sm">
             <thead className="bg-soft text-muted">
               <tr>

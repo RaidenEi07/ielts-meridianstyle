@@ -8,8 +8,11 @@ export function Logo({
   className = "",
   onDark = false,
   preview,
+  hideNameOnMobile = false,
 }: {
   className?: string;
+  /** Ẩn tên trung tâm trên màn hình nhỏ (thanh đầu trang chật) — chỉ còn logo/chữ cái đầu. */
+  hideNameOnMobile?: boolean;
   /**
    * Đặt trên nền màu/tối cố định (panel đăng nhập, thanh phòng thi): logo ảnh luôn nằm trên khung trắng.
    * Ở các nơi khác khung theo bảng màu (--logo-chip): trong suốt trên nền sáng, trắng khi nền tối.
@@ -44,7 +47,7 @@ export function Logo({
             {...image.imgProps}
             src={logoUrl}
             alt={logoOnly ? siteName : ""}
-            className="block h-9 w-auto max-w-40 object-contain"
+            className="block h-9 w-auto max-w-32 object-contain sm:max-w-40"
           />
         </span>
       ) : (
@@ -58,7 +61,7 @@ export function Logo({
       )}
       {!(showLogo && logoOnly) && (
         <span
-          className="text-lg font-semibold tracking-tight"
+          className={`text-lg font-semibold tracking-tight ${hideNameOnMobile ? "hidden sm:inline" : ""}`}
           style={{ fontFamily: "var(--font-serif)" }}
         >
           {siteName}

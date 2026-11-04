@@ -237,8 +237,8 @@ export default function KidsQuestionBankPage() {
         </aside>
 
         {/* Bảng câu hỏi */}
-        <main>
-          <div className="mb-4 flex items-center justify-between">
+        <main className="min-w-0">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
             <h1 className="text-xl font-bold">Câu hỏi ({questions.length})</h1>
             <Link
               href="/teacher/kids-questions/new"
@@ -277,7 +277,7 @@ export default function KidsQuestionBankPage() {
               </button>
             </div>
           )}
-          <div className="overflow-hidden rounded-card border border-border bg-surface">
+          <div className="overflow-x-auto rounded-card border border-border bg-surface">
             <table className="w-full text-left text-sm">
               <thead className="bg-soft text-muted">
                 <tr>

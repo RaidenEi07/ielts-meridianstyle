@@ -18,7 +18,7 @@ import {
 import { CourseCard } from "@/components/CourseCard";
 import { SiteHeader } from "@/components/SiteHeader";
 import Link from "next/link";
-import { announcementApi, apiFetch, enrollmentApi, recommendationApi, reportApi } from "@/lib/api";
+import { announcementApi, ApiError, apiFetch, enrollmentApi, recommendationApi, reportApi } from "@/lib/api";
 import type { Announcement, Enrollment, RecommendedCourses, SystemAnalytics, User } from "@/lib/types";
 import { useAuthStore } from "@/store/auth";
 
@@ -390,11 +390,37 @@ function AnnouncementsBanner({ token }: { token: string }) {
 
 function AdminAnalytics({ token }: { token: string }) {
   const [data, setData] = useState<SystemAnalytics | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
-    reportApi.analytics(token).then(setData).catch(() => {});
-  }, [token]);
+    reportApi
+      .analytics(token)
+      .then((d) => {
+        setData(d);
+        setFailed(false);
+      })
+      // Không có quyền xem thì im lặng như cũ; lỗi khác thì báo — trước đây khối số liệu biến mất không một lời.
+      .catch((e) => setFailed(!(e instanceof ApiError && e.status === 403)));
+  }, [token, attempt]);
 
+  if (!data && failed) {
+    return (
+      <section
+        data-testid="admin-analytics-error"
+        className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-border bg-surface p-6"
+      >
+        <p className="text-sm text-muted">Không tải được số liệu tổng quan hệ thống.</p>
+        <button
+          type="button"
+          onClick={() => setAttempt((n) => n + 1)}
+          className="rounded-lg border border-border px-4 py-2 text-sm font-semibold text-text hover:bg-soft"
+        >
+          Thử lại
+        </button>
+      </section>
+    );
+  }
   if (!data) return null;
 
   const cards = [
@@ -410,17 +436,21 @@ function AdminAnalytics({ token }: { token: string }) {
   const pad = 28;
   const n = data.monthly.length;
   const groupW = (W - pad * 2) / n;
-  const maxRev = Math.max(1, ...data.monthly.map((m) => m.revenue));
+  // Máy chủ chỉ gửi doanh thu cho quản trị viên hệ thống; giáo viên chỉ thấy số ghi danh.
+  const showRevenue = data.totalRevenue !== null;
+  const maxRev = Math.max(1, ...data.monthly.map((m) => m.revenue ?? 0));
   const maxEnr = Math.max(1, ...data.monthly.map((m) => m.enrollments));
   const chartH = H - pad - 20;
 
   return (
-    <section className="rounded-lg border border-border bg-surface p-6">
+    <section data-testid="AdminAnalytics" className="rounded-lg border border-border bg-surface p-6">
       <div className="mb-4 flex items-center gap-2">
         <h2 className="text-lg font-semibold">Tổng quan hệ thống</h2>
-        <span className="rounded-full bg-red-soft px-2 py-0.5 text-xs font-semibold text-red">
-          Admin
-        </span>
+        {showRevenue && (
+          <span className="rounded-full bg-red-soft px-2 py-0.5 text-xs font-semibold text-red">
+            Admin
+          </span>
+        )}
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -436,15 +466,21 @@ function AdminAnalytics({ token }: { token: string }) {
 
       <div className="mt-4 rounded-lg border border-border bg-card p-4">
         <div className="mb-1 flex items-center justify-between">
-          <p className="text-sm font-medium">Doanh thu & ghi danh 6 tháng</p>
-          <p className="text-sm font-semibold text-accent">
-            Tổng: {fmtVnd(data.totalRevenue)}đ
+          <p className="text-sm font-medium">
+            {showRevenue ? "Doanh thu & ghi danh 6 tháng" : "Ghi danh 6 tháng"}
           </p>
+          {showRevenue && (
+            <p className="text-sm font-semibold text-accent">
+              Tổng: {fmtVnd(data.totalRevenue ?? 0)}đ
+            </p>
+          )}
         </div>
         <div className="flex items-center gap-4 text-xs text-muted">
-          <span className="flex items-center gap-1">
-            <span className="inline-block h-2 w-2 rounded-sm bg-primary" /> Doanh thu
-          </span>
+          {showRevenue && (
+            <span className="flex items-center gap-1">
+              <span className="inline-block h-2 w-2 rounded-sm bg-primary" /> Doanh thu
+            </span>
+          )}
           <span className="flex items-center gap-1">
             <span className="inline-block h-2 w-2 rounded-sm bg-accent" /> Ghi danh
           </span>
@@ -452,22 +488,24 @@ function AdminAnalytics({ token }: { token: string }) {
         <svg viewBox={`0 0 ${W} ${H}`} className="mt-2 w-full">
           {data.monthly.map((m, i) => {
             const x = pad + i * groupW;
-            const revH = (m.revenue / maxRev) * chartH;
+            const revH = ((m.revenue ?? 0) / maxRev) * chartH;
             const enrH = (m.enrollments / maxEnr) * chartH;
             const bw = groupW / 3.2;
             const baseY = H - 20;
             return (
               <g key={m.month}>
+                {showRevenue && (
+                  <rect
+                    x={x + groupW / 2 - bw - 2}
+                    y={baseY - revH}
+                    width={bw}
+                    height={revH}
+                    rx={2}
+                    fill="var(--primary)"
+                  />
+                )}
                 <rect
-                  x={x + groupW / 2 - bw - 2}
-                  y={baseY - revH}
-                  width={bw}
-                  height={revH}
-                  rx={2}
-                  fill="var(--primary)"
-                />
-                <rect
-                  x={x + groupW / 2 + 2}
+                  x={showRevenue ? x + groupW / 2 + 2 : x + groupW / 2 - bw / 2}
                   y={baseY - enrH}
                   width={bw}
                   height={enrH}

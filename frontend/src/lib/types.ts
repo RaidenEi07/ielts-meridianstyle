@@ -588,7 +588,8 @@ export interface AnswerGradingDto {
 export interface MonthlyPoint {
   month: string;
   enrollments: number;
-  revenue: number;
+  /** null khi người xem không phải quản trị viên hệ thống (không được xem doanh thu). */
+  revenue: number | null;
 }
 
 export interface SystemAnalytics {
@@ -597,7 +598,8 @@ export interface SystemAnalytics {
   totalEnrollments: number;
   totalQuizzes: number;
   totalAttempts: number;
-  totalRevenue: number;
+  /** null với giáo viên / vai trò không phải quản trị viên hệ thống. */
+  totalRevenue: number | null;
   monthly: MonthlyPoint[];
 }
 

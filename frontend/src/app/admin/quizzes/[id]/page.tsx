@@ -589,10 +589,10 @@ function PagesPanel({
           return (
             <li
               key={p.id}
-              className="flex items-center gap-3 rounded-lg bg-soft px-3 py-2 text-sm"
+              className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-soft px-3 py-2 text-sm"
             >
               <span className="font-semibold">Part {p.pageNumber}</span>
-              <span className="flex-1">{p.partLabel ?? "—"}</span>
+              <span className="min-w-0 flex-1 break-words">{p.partLabel ?? "—"}</span>
               <span className="flex items-center gap-1 text-xs text-muted">
                 {passage ? (
                   <>
@@ -732,7 +732,9 @@ function QuestionsPanel({
   // dù đổi từ khóa/danh mục, nên tick ở kết quả tìm này rồi đổi từ khóa tick tiếp vẫn cộng dồn.
   const [bankSearch, setBankSearch] = useState("");
   const [selected, setSelected] = useState<Set<number>>(new Set());
-  const [mark, setMark] = useState("1");
+  // Để trống = mỗi câu lấy "Điểm mặc định" đã đặt trong ngân hàng (máy chủ tự tính khi không nhận điểm).
+  const [mark, setMark] = useState("");
+  const markOverride = Number(mark) > 0 ? Number(mark) : undefined;
   const [pageId, setPageId] = useState<number | "">("");
   const [editingId, setEditingId] = useState<number | null>(null);
   const [editingDetail, setEditingDetail] = useState<QuestionDetail | null>(null);
@@ -919,7 +921,7 @@ function QuestionsPanel({
     try {
       await quizAdminApi.importQuestions(token, detail.quiz.id, {
         questionIds: [q.id],
-        mark: Number(mark) || 1,
+        mark: markOverride,
         pageId: pageId ? Number(pageId) : undefined,
       });
       setBank(null);
@@ -949,7 +951,7 @@ function QuestionsPanel({
     try {
       await quizAdminApi.importQuestions(token, detail.quiz.id, {
         questionIds: [...selected],
-        mark: Number(mark) || 1,
+        mark: markOverride,
         pageId: pageId ? Number(pageId) : undefined,
       });
       setSelected(new Set());
@@ -1235,7 +1237,7 @@ function QuestionsPanel({
                       return (
                       <li key={q.quizQuestionId}>
                         <SortableRow id={q.quizQuestionId} editMode={editMode}>
-                          <div className="flex items-center gap-3 rounded-lg bg-soft px-3 py-2 text-sm">
+                          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg bg-soft px-3 py-2 text-sm">
                             <span className="rounded-full bg-primary-soft px-2 py-0.5 text-xs font-semibold text-primary">
                               {q.type}
                             </span>
@@ -1476,13 +1478,20 @@ function QuestionsPanel({
                 </select>
               </label>
             )}
-            <label className="flex items-center gap-2 text-xs text-muted">
+            <label
+              className="flex items-center gap-2 text-xs text-muted"
+              title="Để trống: mỗi câu lấy điểm mặc định đặt trong ngân hàng câu hỏi. Nhập số: mọi câu thêm lần này đều lấy điểm đó."
+            >
               Điểm mỗi câu:
               <input
                 type="number"
+                min="0"
+                step="0.5"
                 value={mark}
                 onChange={(e) => setMark(e.target.value)}
-                className="input w-16 py-1 text-xs"
+                placeholder="Mặc định"
+                data-testid="quiz-picker-mark"
+                className="input w-24 py-1 text-xs"
               />
             </label>
           </div>

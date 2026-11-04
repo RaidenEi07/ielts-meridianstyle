@@ -148,7 +148,8 @@ export default function ChildSiteAccountsPage() {
               {accounts === null ? (
                 <tr>
                   <td colSpan={4} className="px-4 py-6 text-center text-muted">
-                    Đang tải…
+                    {/* Có lỗi thì không để "Đang tải…" song song với thông báo lỗi phía trên. */}
+                    {error ? "Không có dữ liệu." : "Đang tải…"}
                   </td>
                 </tr>
               ) : accounts.length === 0 ? (
