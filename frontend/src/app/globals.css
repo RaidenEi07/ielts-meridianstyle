@@ -126,6 +126,10 @@
   --radius-md: 0px;
   --radius-sm: 0px;
   --radius-xl: 0px;
+  /* Đổi biến thôi chưa đủ: màu chữ KẾ THỪA từ <body> là giá trị đã tính sẵn theo theme ngoài
+     (dark → kem #ece4d8), nên chữ không có class màu riêng (vd tiêu đề "Xác nhận nộp bài?")
+     ra kem trên nền trắng. Gán lại màu chữ ở đây cho mọi con cháu kế thừa đúng màu phòng thi. */
+  color: var(--text);
 }
 
 /* Trong exam-mode, SAU khi nộp bài (đang xem lại kết quả) vẫn giữ khung/nền
