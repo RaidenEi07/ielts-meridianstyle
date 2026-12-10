@@ -60,12 +60,17 @@ export function ListeningLayout({
   const compose = sel.stage.kind === "compose" ? sel.stage : null;
 
   return (
-    <div id={`q-page-${page.id}`} className="relative h-full overflow-y-auto">
+    <div data-testid="ListeningLayout" className="relative h-full">
       {/* Cổng chặn trước khi nghe — không thao tác được câu hỏi tới khi bấm Phát
           (thỏa chính sách autoplay cần cử chỉ người dùng). Sau khi bấm, audio
-          chạy liên tục, không còn thanh tua/tạm dừng (đúng phòng thi thật). */}
+          chạy liên tục, không còn thanh tua/tạm dừng (đúng phòng thi thật).
+          Nằm NGOÀI vùng cuộn: trước đây đặt bên trong, trang tự cuộn tới câu 1
+          kéo lớp phủ trôi lên theo, để lộ nửa dưới câu hỏi (lỗi thật trên web chính). */}
       {!started && (
-        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-bg/95 px-6 text-center">
+        <div
+          data-testid="listening-gate"
+          className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-bg/95 px-6 text-center"
+        >
           <div className="grid h-16 w-16 place-items-center bg-soft">
             <Headphones className="h-8 w-8 text-muted" />
           </div>
@@ -85,43 +90,45 @@ export function ListeningLayout({
         </div>
       )}
 
-      <div
-        ref={questionsRef}
-        onMouseUp={sel.handleMouseUp}
-        className="relative mx-auto max-w-3xl select-text px-6 py-6 pb-20"
-      >
-        {ended && transferLeft !== null && transferLeft > 0 && (
-          <div className="mb-5 flex items-start gap-2 bg-accent-soft px-4 py-3 text-sm text-accent">
-            <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Đã hết giờ nghe. Bạn có <strong>{fmt(transferLeft)}</strong> để chuyển đáp án sang
-              phiếu trả lời trước khi phần thi tiếp theo bắt đầu.
-            </span>
-          </div>
-        )}
+      <div id={`q-page-${page.id}`} className="h-full overflow-y-auto">
+        <div
+          ref={questionsRef}
+          onMouseUp={sel.handleMouseUp}
+          className="relative mx-auto max-w-3xl select-text px-6 py-6 pb-20"
+        >
+          {ended && transferLeft !== null && transferLeft > 0 && (
+            <div className="mb-5 flex items-start gap-2 bg-accent-soft px-4 py-3 text-sm text-accent">
+              <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                Đã hết giờ nghe. Bạn có <strong>{fmt(transferLeft)}</strong> để chuyển đáp án sang
+                phiếu trả lời trước khi phần thi tiếp theo bắt đầu.
+              </span>
+            </div>
+          )}
 
-        <QuestionList
-          questions={questions}
-          order={order}
-          answers={answers}
-          flagged={flagged}
-          focusedId={focusedId}
-          onAnswer={onAnswer}
-          onFlag={onFlag}
-          review={review}
-        />
-        <SelectionMenu
-          state={choice}
-          onHighlight={sel.applyHighlight}
-          onNote={sel.openNoteCompose}
-          onClose={sel.closeMenu}
-        />
-        <NoteComposer
-          key={compose?.sessionKey ?? "closed"}
-          state={compose}
-          onSubmit={sel.submitNote}
-          onCancel={sel.closeMenu}
-        />
+          <QuestionList
+            questions={questions}
+            order={order}
+            answers={answers}
+            flagged={flagged}
+            focusedId={focusedId}
+            onAnswer={onAnswer}
+            onFlag={onFlag}
+            review={review}
+          />
+          <SelectionMenu
+            state={choice}
+            onHighlight={sel.applyHighlight}
+            onNote={sel.openNoteCompose}
+            onClose={sel.closeMenu}
+          />
+          <NoteComposer
+            key={compose?.sessionKey ?? "closed"}
+            state={compose}
+            onSubmit={sel.submitNote}
+            onCancel={sel.closeMenu}
+          />
+        </div>
       </div>
     </div>
   );
