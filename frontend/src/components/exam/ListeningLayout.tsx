@@ -1,0 +1,128 @@
+"use client";
+
+import { Headphones, Hourglass, Play } from "lucide-react";
+import { useRef } from "react";
+import type { ExamPage, GradedItem, PlayerQuestion } from "@/lib/types";
+import { QuestionList } from "./QuestionList";
+import { NoteComposer, SelectionMenu, useSelectionCapture } from "./Selection";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+function fmt(sec: number): string {
+  const m = Math.floor(sec / 60);
+  const s = sec % 60;
+  return `${m}:${s.toString().padStart(2, "0")}`;
+}
+
+/**
+ * Phần Nghe — một cột giữa (không chia đôi), đúng bố cục phòng thi IELTS trên
+ * máy thật / YouPass. Audio dùng chung toàn quiz (thẻ <audio> ở trang cha);
+ * component này chỉ hiện cổng Phát (một lần, không tạm dừng/tua) và banner
+ * chuyển đáp án khi hết giờ nghe.
+ */
+export function ListeningLayout({
+  page,
+  questions,
+  order,
+  answers,
+  flagged,
+  focusedId,
+  onAnswer,
+  onFlag,
+  onCaptureNote,
+  started,
+  ended,
+  transferLeft,
+  onStart,
+  review,
+}: {
+  page: ExamPage;
+  questions: PlayerQuestion[];
+  order: Map<string, number>;
+  answers: Record<number, any>;
+  flagged: Set<number>;
+  focusedId: string | null;
+  onAnswer: (q: PlayerQuestion, r: any) => void;
+  onFlag: (id: number) => void;
+  onCaptureNote: (text: string, markId: string, stepKey: string, quote: string) => void;
+  started: boolean;
+  ended: boolean;
+  transferLeft: number | null;
+  onStart: () => void;
+  review?: Map<number, GradedItem>;
+}) {
+  const questionsRef = useRef<HTMLDivElement>(null);
+  const stepKey = `page-${page.id}`;
+  const sel = useSelectionCapture(questionsRef, (text, quote, markId) =>
+    onCaptureNote(text, markId, stepKey, quote),
+  );
+  const choice = sel.stage.kind === "choice" ? sel.stage : null;
+  const compose = sel.stage.kind === "compose" ? sel.stage : null;
+
+  return (
+    <div id={`q-page-${page.id}`} className="relative h-full overflow-y-auto">
+      {/* Cổng chặn trước khi nghe — không thao tác được câu hỏi tới khi bấm Phát
+          (thỏa chính sách autoplay cần cử chỉ người dùng). Sau khi bấm, audio
+          chạy liên tục, không còn thanh tua/tạm dừng (đúng phòng thi thật). */}
+      {!started && (
+        <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-4 bg-bg/95 px-6 text-center">
+          <div className="grid h-16 w-16 place-items-center bg-soft">
+            <Headphones className="h-8 w-8 text-muted" />
+          </div>
+          <p className="max-w-sm text-sm text-muted">
+            Bạn sẽ nghe 1 đoạn audio trong bài thi này. Bạn sẽ không được phép tạm dừng hoặc tua
+            lại audio trong lúc trả lời câu hỏi.
+          </p>
+          <p className="text-sm text-muted">Để tiếp tục, bấm Phát.</p>
+          <button
+            type="button"
+            onClick={onStart}
+            data-testid="listening-start"
+            className="flex items-center gap-2 border border-text bg-text px-5 py-2.5 text-sm font-semibold text-bg"
+          >
+            <Play className="h-4 w-4" /> Phát
+          </button>
+        </div>
+      )}
+
+      <div
+        ref={questionsRef}
+        onMouseUp={sel.handleMouseUp}
+        className="relative mx-auto max-w-3xl select-text px-6 py-6 pb-20"
+      >
+        {ended && transferLeft !== null && transferLeft > 0 && (
+          <div className="mb-5 flex items-start gap-2 bg-accent-soft px-4 py-3 text-sm text-accent">
+            <Hourglass className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>
+              Đã hết giờ nghe. Bạn có <strong>{fmt(transferLeft)}</strong> để chuyển đáp án sang
+              phiếu trả lời trước khi phần thi tiếp theo bắt đầu.
+            </span>
+          </div>
+        )}
+
+        <QuestionList
+          questions={questions}
+          order={order}
+          answers={answers}
+          flagged={flagged}
+          focusedId={focusedId}
+          onAnswer={onAnswer}
+          onFlag={onFlag}
+          review={review}
+        />
+        <SelectionMenu
+          state={choice}
+          onHighlight={sel.applyHighlight}
+          onNote={sel.openNoteCompose}
+          onClose={sel.closeMenu}
+        />
+        <NoteComposer
+          key={compose?.sessionKey ?? "closed"}
+          state={compose}
+          onSubmit={sel.submitNote}
+          onCancel={sel.closeMenu}
+        />
+      </div>
+    </div>
+  );
+}
