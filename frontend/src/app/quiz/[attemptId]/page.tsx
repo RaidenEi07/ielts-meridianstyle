@@ -522,14 +522,34 @@ function QuizPlayerPageInner() {
         order,
       )
     : null;
+  // Nhãn ngắn kiểu đề thật cho tab dưới + dải Part ("Part 1", "Task 1"); tên Part admin đặt (thường là cả câu
+  // "Read the text and answer questions 1-13") quá dài cho tab — đẩy nút Nộp bài ra ngoài màn hình — nên chỉ
+  // dùng làm dòng hướng dẫn trong dải Part và tooltip của tab.
+  // (Tính thẳng, không useMemo: đoạn này nằm SAU các return sớm phía trên, hook ở đây sẽ đổi thứ tự hook.)
+  let partNo = 0;
+  const shortLabels = steps.map((s) => {
+    if (s.kind === "reading" || s.kind === "listening") return `Part ${++partNo}`;
+    if (s.kind === "essay") return `Task ${s.taskNumber}`;
+    return s.label;
+  });
+  const customPartLabel =
+    activeStep && (activeStep.kind === "reading" || activeStep.kind === "listening") &&
+    activeStep.page.partLabel && !/^part\s*\d+$/i.test(activeStep.page.partLabel.trim())
+      ? activeStep.page.partLabel
+      : null;
   const partInstruction =
-    activeStep?.kind === "reading"
+    customPartLabel ??
+    (activeStep?.kind === "reading"
       ? `Read the text and answer questions ${partRange ?? ""}`
       : activeStep?.kind === "listening"
         ? `Answer questions ${partRange ?? ""}`
-        : null;
+        : null);
 
-  const chromeSteps: ChromeStep[] = steps.map((s) => ({ key: s.key, label: s.label }));
+  const chromeSteps: ChromeStep[] = steps.map((s, i) => ({
+    key: s.key,
+    label: shortLabels[i],
+    title: s.label,
+  }));
   const chromeSlots: ChromeSlot[] = activeStep
     ? stepSlots(activeStep).map((slot) => ({
         key: slot.key,
@@ -600,7 +620,7 @@ function QuizPlayerPageInner() {
           notesOpen={notesOpen}
           onToggleNotes={() => setNotesOpen((v) => !v)}
           violations={result ? result.violations : attempt.antiCheatEnabled ? violations : 0}
-          partLabel={activeStep?.label ?? ""}
+          partLabel={shortLabels[stepIndex] ?? ""}
           partInstruction={partInstruction}
           steps={chromeSteps}
           activeStepIndex={stepIndex}

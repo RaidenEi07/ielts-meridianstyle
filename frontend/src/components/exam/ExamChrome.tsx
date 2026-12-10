@@ -15,7 +15,10 @@ import { Logo } from "@/components/Logo";
 /** Một Part/bước trong dải điều hướng dưới cùng. */
 export interface ChromeStep {
   key: string;
+  /** Nhãn ngắn trên tab ("Part 1", "Task 1"). */
   label: string;
+  /** Tên đầy đủ (tooltip khi rê chuột). */
+  title?: string;
 }
 
 /** Một ô số câu trong dải số của Part đang mở. */
@@ -189,11 +192,18 @@ export function ExamChrome({
           <span className="shrink-0 text-xs text-muted tabular-nums">
             {answeredCount}/{totalCount} câu
           </span>
-          <div className="flex shrink-0 items-center gap-1">
+          {/* Nhóm tab Part co được + cuộn ngang nếu quá nhiều Part, để không bao giờ đẩy nút Nộp bài
+              ra ngoài màn hình (lỗi thật gặp trên web chính ở cửa sổ ~990px). */}
+          <div
+            data-testid="exam-part-tabs"
+            className="flex min-w-0 max-w-[45%] shrink items-center gap-1 overflow-x-auto"
+          >
             {steps.map((step, idx) => (
               <button
                 key={step.key}
                 type="button"
+                data-testid={`exam-part-tab-${idx}`}
+                title={step.title ?? step.label}
                 onClick={() => onSelectStep(idx)}
                 className={`shrink-0 border px-3 py-1 text-xs font-semibold transition-colors ${
                   idx === activeStepIndex
