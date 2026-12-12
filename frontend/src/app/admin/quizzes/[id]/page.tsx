@@ -1315,9 +1315,19 @@ function QuestionsPanel({
                           {editingGroupIntroFor === q.quizQuestionId && (
                             <div className="mt-2 space-y-2 rounded-lg border border-accent/30 bg-accent-soft/40 p-3">
                               <p className="text-xs text-muted">
-                                Đoạn này hiện dùng chung phía trên câu <strong>{q.name}</strong> và mọi
-                                câu Trắc nghiệm/Đúng-Sai-NG liền sau nó, cho tới câu kế tiếp có tiêu đề
-                                nhóm riêng (hoặc hết trang). Để trống rồi lưu để gỡ.
+                                {q.type === "ESSAY" ? (
+                                  <>
+                                    Đoạn này hiện phía trên câu <strong>{q.name}</strong> và các câu Essay liền
+                                    sau nó trong cùng Part (mỗi câu là 1 Task), cho tới câu Essay kế tiếp có tiêu
+                                    đề nhóm riêng. Để trống rồi lưu để gỡ.
+                                  </>
+                                ) : (
+                                  <>
+                                    Đoạn này hiện dùng chung phía trên câu <strong>{q.name}</strong> và mọi câu
+                                    liền sau nó, cho tới câu kế tiếp có tiêu đề nhóm riêng (hoặc hết trang). Để
+                                    trống rồi lưu để gỡ.
+                                  </>
+                                )}
                               </p>
                               <RichTextEditor value={groupIntroDraft} onChange={setGroupIntroDraft} token={token} />
                               <div className="flex gap-2">

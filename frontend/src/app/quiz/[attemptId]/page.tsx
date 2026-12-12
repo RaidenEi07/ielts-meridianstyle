@@ -12,6 +12,7 @@ import { ReadingLayout } from "@/components/exam/ReadingLayout";
 import { WritingLayout } from "@/components/exam/WritingLayout";
 import { flashMark } from "@/components/exam/examDom";
 import {
+  essayGroupIntros,
   isSlotAnswered,
   partQuestionRange,
   round2,
@@ -306,6 +307,7 @@ function QuizPlayerPageInner() {
         position: positionOf(standalone),
       });
     }
+    const essayIntros = essayGroupIntros(attempt.questions);
     essayQuestions.forEach((q, i) => {
       positioned.push({
         step: {
@@ -314,6 +316,7 @@ function QuizPlayerPageInner() {
           label: essayQuestions.length > 1 ? `Writing Task ${i + 1}` : "Writing Task",
           question: q,
           taskNumber: i + 1,
+          groupIntro: essayIntros.get(q.quizQuestionId) ?? null,
         },
         position: orderIndex.get(q.quizQuestionId) ?? Infinity,
       });
@@ -699,7 +702,7 @@ function QuizPlayerPageInner() {
                   <WritingLayout
                     taskNumber={step.taskNumber}
                     stem={step.question.stem ?? step.question.name}
-                    groupIntro={step.question.groupIntro}
+                    groupIntro={step.groupIntro}
                     wordLimit={(step.question.settings as { wordLimit?: number } | null)?.wordLimit ?? 250}
                     timeLimit={(step.question.settings as { timeLimit?: number } | null)?.timeLimit}
                     value={answers[step.question.quizQuestionId]?.text ?? ""}

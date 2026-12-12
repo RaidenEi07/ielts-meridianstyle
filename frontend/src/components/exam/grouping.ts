@@ -38,7 +38,15 @@ export type Step =
   | { kind: "reading"; key: string; label: string; page: ExamPage; questions: PlayerQuestion[] }
   | { kind: "listening"; key: string; label: string; page: ExamPage; questions: PlayerQuestion[] }
   | { kind: "standalone"; key: string; label: string; questions: PlayerQuestion[] }
-  | { kind: "essay"; key: string; label: string; question: PlayerQuestion; taskNumber: number };
+  | {
+      kind: "essay";
+      key: string;
+      label: string;
+      question: PlayerQuestion;
+      taskNumber: number;
+      /** Tiêu đề nhóm hiển thị trên Task: của chính câu, hoặc kế thừa từ câu Essay liền trước cùng Part. */
+      groupIntro: string | null;
+    };
 
 /** Các mốc `[[n]]` trong mẫu câu Kéo-thả văn bản — mỗi mốc là 1 số thứ tự
  * IELTS riêng. Thứ tự XUẤT HIỆN trong template (không sort theo giá trị số). */
@@ -238,6 +246,24 @@ export function groupByInstructionIntro(items: QuestionOrGroup[]): QuestionOrGro
     }
   }
   flush();
+  return result;
+}
+
+/** Mỗi Essay là 1 Task riêng nên không đi qua groupByInstructionIntro. Để giữ đúng ý "tiêu đề nhóm dùng chung cho
+ * các câu liền sau, tới câu có tiêu đề riêng hoặc hết trang": Essay không có tiêu đề riêng mà đứng ngay sau 1 Essay
+ * khác cùng Part thì dùng tiêu đề nhóm của Essay đó (vd đề bảng số liệu đặt ở Task 2, Task 3 viết tiếp cũng thấy).
+ * Không kế thừa từ câu dạng khác — tránh "Choose the correct letter" của nhóm trắc nghiệm hiện trên bài viết. */
+export function essayGroupIntros(questions: PlayerQuestion[]): Map<number, string | null> {
+  const result = new Map<number, string | null>();
+  let prev: PlayerQuestion | null = null;
+  for (const q of questions) {
+    if (q.type === "ESSAY") {
+      const inherited =
+        prev?.type === "ESSAY" && prev.pageId === q.pageId ? (result.get(prev.quizQuestionId) ?? null) : null;
+      result.set(q.quizQuestionId, q.groupIntro?.trim() ? q.groupIntro : inherited);
+    }
+    prev = q;
+  }
   return result;
 }
 
