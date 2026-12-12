@@ -2,6 +2,7 @@
 
 import { DragDropImageBoard } from "@/components/DragDropImageBoard";
 import { DragDropSentence } from "@/components/DragDropSentence";
+import { EssayRichAnswer } from "@/components/exam/EssayRichAnswer";
 import { HtmlWithBlanks } from "@/components/HtmlWithBlanks";
 import { isTfngOptionSet } from "@/lib/tfngOptionSet";
 import type { GradedItem, PlayerQuestion } from "@/lib/types";
@@ -377,6 +378,23 @@ export function QuestionRenderer({
       );
     }
 
+    case "ESSAY": {
+      // Chỉ tới đây với Essay "khung gõ tự do" (settings.examTask=false) nằm chung trong Part — Essay thi thật có
+      // màn Writing Task riêng. Ô có sẵn khung trả lời (nếu soạn), lưu {text, html} giống Writing Task.
+      const template = (question.settings as { responseTemplate?: string } | null)?.responseTemplate ?? "";
+      return (
+        <div
+          data-testid={`inline-essay-${question.quizQuestionId}`}
+          className="flex h-64 min-h-40 resize-y flex-col overflow-hidden border border-border bg-surface"
+        >
+          <EssayRichAnswer
+            html={(answer?.html as string | undefined) || template}
+            onChange={(text, html) => onChange({ text, html })}
+            readOnly={Boolean(review)}
+          />
+        </div>
+      );
+    }
     default:
       return null;
   }

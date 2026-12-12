@@ -58,6 +58,16 @@ export function dragTextBlankLabels(template: string): string[] {
   return [...found];
 }
 
+/** Essay "thi thật" (mặc định) = 1 Writing Task riêng. settings.examTask === false = khung gõ tự do nằm chung trong
+ * Part với các câu khác (không chiếm số "Câu N", chấm tay như Essay). */
+export function isExamTaskEssay(q: PlayerQuestion): boolean {
+  return q.type === "ESSAY" && (q.settings as { examTask?: boolean } | null)?.examTask !== false;
+}
+
+export function isInlineEssay(q: PlayerQuestion): boolean {
+  return q.type === "ESSAY" && !isExamTaskEssay(q);
+}
+
 export function expandSlots(q: PlayerQuestion): Slot[] {
   // Tự luận không chiếm số "Câu N" nào trong mạch đánh số đọc/nghe chung.
   if (q.type === "ESSAY") return [];
@@ -257,9 +267,9 @@ export function essayGroupIntros(questions: PlayerQuestion[]): Map<number, strin
   const result = new Map<number, string | null>();
   let prev: PlayerQuestion | null = null;
   for (const q of questions) {
-    if (q.type === "ESSAY") {
+    if (isExamTaskEssay(q)) {
       const inherited =
-        prev?.type === "ESSAY" && prev.pageId === q.pageId ? (result.get(prev.quizQuestionId) ?? null) : null;
+        prev && isExamTaskEssay(prev) && prev.pageId === q.pageId ? (result.get(prev.quizQuestionId) ?? null) : null;
       result.set(q.quizQuestionId, q.groupIntro?.trim() ? q.groupIntro : inherited);
     }
     prev = q;

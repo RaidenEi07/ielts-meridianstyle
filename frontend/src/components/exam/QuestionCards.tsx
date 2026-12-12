@@ -176,12 +176,14 @@ export function QuestionCard({
       }`}
     >
       <div className="mb-3 flex items-start gap-3">
-        <span
-          className="grid h-7 shrink-0 place-items-center bg-soft px-2 text-sm font-semibold tabular-nums text-text"
-          style={{ minWidth: "1.75rem" }}
-        >
-          {index}
-        </span>
+        {index !== "" && (
+          <span
+            className="grid h-7 shrink-0 place-items-center bg-soft px-2 text-sm font-semibold tabular-nums text-text"
+            style={{ minWidth: "1.75rem" }}
+          >
+            {index}
+          </span>
+        )}
         <div
           ref={stemRef}
           data-highlightable="true"
@@ -198,8 +200,8 @@ export function QuestionCard({
         </button>
       </div>
 
-      <div className="pl-10">
-        <div className={review ? "pointer-events-none" : undefined}>
+      <div className={index !== "" ? "pl-10" : undefined}>
+        <div className={review && question.type !== "ESSAY" ? "pointer-events-none" : undefined}>
           {question.audience === "KIDS" && question.type === "MATCHING" ? (
             <KidsMatchingGame
               pairs={question.matchingPairs}

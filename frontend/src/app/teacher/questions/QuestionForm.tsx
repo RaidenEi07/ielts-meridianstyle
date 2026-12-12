@@ -167,6 +167,8 @@ export function QuestionForm({
   const [essayResponseTemplate, setEssayResponseTemplate] = useState(
     typeof initSettings?.responseTemplate === "string" ? initSettings.responseTemplate : "",
   );
+  // Mặc định bật: chỉ khi đã lưu examTask=false mới là khung gõ tự do trong Part.
+  const [essayExamTask, setEssayExamTask] = useState(initSettings?.examTask !== false);
   const [essayRubric, setEssayRubric] = useState<string[]>(
     Array.isArray(initSettings?.rubric) ? (initSettings!.rubric as string[]) : [],
   );
@@ -212,6 +214,7 @@ export function QuestionForm({
           timeLimit: essayTimeLimit ? Number(essayTimeLimit) : undefined,
           rubric: essayRubric.filter((r) => r.trim().length > 0),
           responseTemplate: isBlankHtml(essayResponseTemplate) ? undefined : essayResponseTemplate,
+          examTask: essayExamTask ? undefined : false,
         };
       case "DRAG_DROP_TEXT":
         return {
@@ -541,6 +544,8 @@ export function QuestionForm({
               onRubricChange={setEssayRubric}
               responseTemplate={essayResponseTemplate}
               onResponseTemplateChange={setEssayResponseTemplate}
+              examTask={essayExamTask}
+              onExamTaskChange={setEssayExamTask}
               token={token}
             />
           )}

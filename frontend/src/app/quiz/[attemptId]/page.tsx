@@ -13,6 +13,8 @@ import { WritingLayout } from "@/components/exam/WritingLayout";
 import { flashMark } from "@/components/exam/examDom";
 import {
   essayGroupIntros,
+  isExamTaskEssay,
+  isInlineEssay,
   isSlotAnswered,
   partQuestionRange,
   round2,
@@ -281,10 +283,11 @@ function QuizPlayerPageInner() {
       .sort((a, b) => a.pageNumber - b.pageNumber);
     const passagePageIds = new Set(passagePages.map((p) => p.id));
     const questionsForPage = (pageId: number) =>
-      attempt.questions.filter((q) => q.pageId === pageId && q.type !== "ESSAY");
-    const essayQuestions = attempt.questions.filter((q) => q.type === "ESSAY");
+      attempt.questions.filter((q) => q.pageId === pageId && !isExamTaskEssay(q));
+    // Chỉ Essay "thi thật" mới tách thành Writing Task; khung gõ tự do (examTask=false) ở lại trong Part của nó.
+    const essayQuestions = attempt.questions.filter(isExamTaskEssay);
     const standalone = attempt.questions.filter(
-      (q) => q.type !== "ESSAY" && !(q.pageId != null && passagePageIds.has(q.pageId)),
+      (q) => !isExamTaskEssay(q) && !(q.pageId != null && passagePageIds.has(q.pageId)),
     );
 
     const positioned: { step: Step; position: number }[] = [];
@@ -509,9 +512,14 @@ function QuizPlayerPageInner() {
   const essayAnsweredCount = essaySteps.filter((s) =>
     Boolean((answers[s.question.quizQuestionId]?.text as string | undefined)?.trim()),
   ).length;
-  const totalCount = orderedSlots.length + essaySteps.length;
+  // Khung gõ tự do trong Part cũng không có số "Câu N" — cộng riêng như Essay.
+  const inlineEssays = attempt.questions.filter(isInlineEssay);
+  const inlineEssayAnsweredCount = inlineEssays.filter((q) =>
+    Boolean((answers[q.quizQuestionId]?.text as string | undefined)?.trim()),
+  ).length;
+  const totalCount = orderedSlots.length + essaySteps.length + inlineEssays.length;
   const answeredCount =
-    orderedSlots.filter((s) => isSlotAnswered(s, answers)).length + essayAnsweredCount;
+    orderedSlots.filter((s) => isSlotAnswered(s, answers)).length + essayAnsweredCount + inlineEssayAnsweredCount;
   // Giao diện thi trắng-đen chuẩn phòng thi thật chỉ áp dụng cho Academic/IELTS (có Part đọc/nghe/viết) — khóa Trẻ em
   // chỉ có step "standalone" nên không đổi màu.
   const isExamMode = steps.some((s) => s.kind === "reading" || s.kind === "listening" || s.kind === "essay");

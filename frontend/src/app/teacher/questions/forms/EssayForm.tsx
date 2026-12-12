@@ -11,6 +11,8 @@ export function EssayForm({
   onRubricChange,
   responseTemplate,
   onResponseTemplateChange,
+  examTask,
+  onExamTaskChange,
   token,
 }: {
   wordLimit: string;
@@ -25,6 +27,10 @@ export function EssayForm({
   /** Khung trả lời (HTML) điền sẵn vào ô làm bài của học viên — giống "Response template" của Moodle. */
   responseTemplate: string;
   onResponseTemplateChange: (v: string) => void;
+  /** Bật (mặc định) = bài viết thi thật, tách thành "Writing Task" riêng. Tắt = khung gõ tự do nằm chung trong Part
+   * cùng các câu khác (vd bảng "Check-up" trả lời tự do, không có đáp án cố định). */
+  examTask: boolean;
+  onExamTaskChange: (v: boolean) => void;
   token: string;
 }) {
   function updateCriterion(i: number, v: string) {
@@ -39,6 +45,23 @@ export function EssayForm({
 
   return (
     <div className="space-y-2">
+      <label data-testid="essay-exam-task" className="flex items-start gap-2 rounded-lg border border-border bg-surface p-3">
+        <input
+          type="checkbox"
+          checked={examTask}
+          onChange={(e) => onExamTaskChange(e.target.checked)}
+          className="mt-0.5 h-4 w-4"
+        />
+        <span className="text-sm">
+          <span className="font-semibold">Thi thật — bài viết (Writing Task) riêng</span>
+          <span className="block text-xs text-muted">
+            {examTask
+              ? "Câu này tách thành 1 Task riêng như phòng thi thật: đề bên trái, ô viết bên phải, có đếm số từ."
+              : "Câu này là khung gõ tự do nằm chung trong Part, ngay giữa các câu khác (như câu Đúng/Sai, Trắc nghiệm) — dùng cho câu trả lời tự do không có đáp án cố định. Vẫn chấm tay như Essay."}
+          </span>
+        </span>
+      </label>
+      {examTask && (
       <div className="flex gap-4">
         <label className="block">
           <span className="mb-1 block text-xs font-medium text-muted">Giới hạn số từ</span>
@@ -60,6 +83,7 @@ export function EssayForm({
           />
         </label>
       </div>
+      )}
       <div data-testid="essay-response-template">
         <span className="mb-1 block text-xs font-medium text-muted">Khung trả lời (Response template)</span>
         <p className="mb-1 text-xs text-muted">
