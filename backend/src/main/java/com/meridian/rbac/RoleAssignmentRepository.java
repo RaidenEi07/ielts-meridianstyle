@@ -16,6 +16,12 @@ public interface RoleAssignmentRepository extends JpaRepository<RoleAssignment, 
     @Query("select ra from RoleAssignment ra join fetch ra.role join fetch ra.context where ra.user.id in :userIds")
     List<RoleAssignment> findByUserIdIn(@Param("userIds") java.util.Collection<UUID> userIds);
 
+    /** Mọi vai trò gán tại đúng 1 context (vd context của 1 khóa học), kèm role để đọc shortname. */
+    @Query("select ra from RoleAssignment ra join fetch ra.role where ra.context.id = :contextId")
+    List<RoleAssignment> findByContextIdWithRole(@Param("contextId") Long contextId);
+
+    List<RoleAssignment> findByUserIdAndContextId(UUID userId, Long contextId);
+
     boolean existsByUserAndRoleAndContext(User user, Role role, Context context);
 
     void deleteByUserAndRoleAndContext(User user, Role role, Context context);
