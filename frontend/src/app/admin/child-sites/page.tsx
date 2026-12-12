@@ -211,14 +211,14 @@ export default function ChildSitesPage() {
                         <button
                           type="button"
                           onClick={() => setEditingId(s.id)}
-                          className="text-xs font-medium text-accent"
+                          className="btn-edit"
                         >
                           Sửa
                         </button>
                         <button
                           type="button"
                           onClick={() => removeSite(s)}
-                          className="text-xs font-medium text-red"
+                          className="btn-edit-danger"
                         >
                           Xóa
                         </button>
@@ -365,11 +365,11 @@ function EditChildSiteRow({
             type="button"
             onClick={save}
             disabled={saving}
-            className="text-xs font-medium text-accent disabled:opacity-60"
+            className="btn-edit"
           >
             {saving ? "Đang lưu…" : "Lưu"}
           </button>
-          <button type="button" onClick={onCancel} className="text-xs font-medium text-muted">
+          <button type="button" onClick={onCancel} className="btn-edit-muted">
             Hủy
           </button>
         </div>

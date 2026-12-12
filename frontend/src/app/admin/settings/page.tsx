@@ -495,7 +495,7 @@ function AnnouncementSection({
             </span>
             <span className="flex-1">{a.title}</span>
             {a.active && <span className="text-xs text-green">● Đang hiện</span>}
-            <button type="button" onClick={() => remove(a.id)} className="text-xs text-red">
+            <button type="button" onClick={() => remove(a.id)} className="btn-edit-danger">
               Xóa
             </button>
           </li>

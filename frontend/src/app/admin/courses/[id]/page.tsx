@@ -312,7 +312,7 @@ function CourseEditForm({
             <Eye className="h-4 w-4" /> Xem như học viên
           </Link>
           <DistributeCourseButton courseId={course.id} token={token} />
-          <button type="button" onClick={remove} className="text-sm text-red">
+          <button type="button" onClick={remove} className="btn-edit-danger">
             Xóa khóa học
           </button>
         </div>
@@ -375,7 +375,7 @@ function CourseEditForm({
                   <button
                     type="button"
                     onClick={() => removeObjective(i)}
-                    className="text-faint hover:text-red"
+                    className="btn-edit-danger"
                     title="Xóa mục tiêu"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -484,7 +484,7 @@ function DistributeCourseButton({ courseId, token }: { courseId: number; token: 
 
   if (!open) {
     return (
-      <button type="button" onClick={openPanel} className="text-sm font-semibold text-accent">
+      <button type="button" onClick={openPanel} className="btn-edit">
         Gửi tới web con
       </button>
     );
@@ -492,7 +492,7 @@ function DistributeCourseButton({ courseId, token }: { courseId: number; token: 
 
   return (
     <div className="relative">
-      <button type="button" onClick={() => setOpen(false)} className="text-sm font-semibold text-accent">
+      <button type="button" onClick={() => setOpen(false)} className="btn-edit">
         Gửi tới web con ▴
       </button>
       <div className="absolute right-0 top-full z-10 mt-2 w-80 rounded-card border border-border bg-surface p-4 text-left shadow-[0_16px_40px_-10px_rgba(38,33,27,.35)]">
@@ -685,7 +685,7 @@ function CourseQuizzesPanel({
         <button
           type="button"
           onClick={() => setShowModal(true)}
-          className="font-semibold text-accent hover:underline"
+          className="btn-edit"
         >
           Quản lý hàng loạt →
         </button>
@@ -705,7 +705,7 @@ function CourseQuizzesPanel({
               <button
                 type="button"
                 onClick={() => setShowModal(false)}
-                className="text-faint hover:text-text"
+                className="btn-edit-muted"
               >
                 <X className="h-5 w-5" />
               </button>
@@ -1183,14 +1183,14 @@ function SectionCard({
               type="button"
               onClick={saveTitle}
               disabled={savingTitle}
-              className="text-xs font-semibold text-accent disabled:opacity-60"
+              className="btn-edit"
             >
               {savingTitle ? "Đang lưu…" : "Lưu"}
             </button>
             <button
               type="button"
               onClick={() => setEditingTitle(false)}
-              className="text-xs text-muted"
+              className="btn-edit-muted"
             >
               Hủy
             </button>
@@ -1206,24 +1206,24 @@ function SectionCard({
             <button
               type="button"
               onClick={startEditTitle}
-              className="text-xs font-semibold text-accent"
+              className="btn-edit"
             >
               Sửa tên
             </button>
           </div>
         )}
         <div className="flex items-center gap-3">
-          <button type="button" onClick={toggleHidden} className="text-xs font-semibold text-muted">
+          <button type="button" onClick={toggleHidden} className="btn-edit-muted">
             {section.hidden ? "Hiện" : "Ẩn"}
           </button>
           <button
             type="button"
             onClick={() => setCreating((v) => !v)}
-            className="text-xs font-semibold text-accent"
+            className="btn-edit"
           >
             {creating ? "Hủy" : "+ Quiz"}
           </button>
-          <button type="button" onClick={onRemove} className="text-xs text-red">
+          <button type="button" onClick={onRemove} className="btn-edit-danger">
             Xóa section
           </button>
         </div>

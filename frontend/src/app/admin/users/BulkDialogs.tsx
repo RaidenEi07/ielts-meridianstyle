@@ -74,7 +74,7 @@ export function AddToCourseDialog({
       )}
       {error && <p className="mt-3 text-sm text-red">{error}</p>}
       <div className="mt-5 flex justify-end gap-3">
-        <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium text-muted hover:text-text">
+        <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text">
           Hủy
         </button>
         <button
@@ -182,7 +182,7 @@ export function AddToClassDialog({
       )}
       {error && <p className="mt-3 text-sm text-red">{error}</p>}
       <div className="mt-5 flex justify-end gap-3">
-        <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium text-muted hover:text-text">
+        <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text">
           Hủy
         </button>
         <button

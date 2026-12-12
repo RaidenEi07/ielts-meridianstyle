@@ -281,7 +281,7 @@ export default function AdminStudentDetailPage() {
                           <button
                             type="button"
                             onClick={() => handleUnenroll(e.id, e.courseTitle)}
-                            className="text-xs font-semibold text-red"
+                            className="btn-edit-danger"
                           >
                             Hủy ghi danh
                           </button>
@@ -418,7 +418,7 @@ function CourseGrantsSection({
           <button
             type="button"
             onClick={() => openEditor("new")}
-            className="text-sm font-semibold text-accent"
+            className="btn-edit"
           >
             + Gán quyền cho khóa học
           </button>
@@ -487,14 +487,14 @@ function CourseGrantsSection({
                     <button
                       type="button"
                       onClick={() => openEditor(g.courseId, g.capabilities)}
-                      className="text-xs font-semibold text-accent"
+                      className="btn-edit"
                     >
                       Sửa
                     </button>
                     <button
                       type="button"
                       onClick={() => clearAll(g.courseId, g.courseTitle)}
-                      className="text-xs font-semibold text-red"
+                      className="btn-edit-danger"
                     >
                       Gỡ hết
                     </button>
@@ -589,7 +589,7 @@ function GrantEditor({
         >
           {saving ? "Đang lưu…" : "Lưu"}
         </button>
-        <button type="button" onClick={onCancel} className="text-sm font-semibold text-muted">
+        <button type="button" onClick={onCancel} className="btn-edit-muted">
           Hủy
         </button>
       </div>

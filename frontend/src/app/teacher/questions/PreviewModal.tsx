@@ -32,7 +32,7 @@ export function PreviewModal({ question, onClose }: { question: QuestionDetail; 
             </div>
             <h2 className="text-lg font-bold">{question.name}</h2>
           </div>
-          <button type="button" onClick={onClose} className="flex items-center gap-1 text-sm text-muted hover:text-text">
+          <button type="button" onClick={onClose} className="btn-edit-muted flex items-center gap-1">
             Đóng <X className="h-4 w-4" />
           </button>
         </div>

@@ -340,7 +340,7 @@ export function QuestionForm({
             <button
               type="button"
               onClick={() => setStep("pick")}
-              className="text-sm font-semibold text-accent"
+              className="btn-edit"
             >
               ← Đổi loại câu hỏi
             </button>
@@ -365,7 +365,7 @@ export function QuestionForm({
                   <button
                     type="button"
                     onClick={() => setCreatingCategory(true)}
-                    className="text-xs font-semibold text-accent"
+                    className="btn-edit"
                   >
                     + Tạo danh mục mới
                   </button>

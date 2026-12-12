@@ -332,7 +332,7 @@ export default function KidsQuestionBankPage() {
                             <button
                               type="button"
                               onClick={() => openPreview(q.id)}
-                              className="font-semibold text-accent"
+                              className="btn-edit"
                             >
                               Xem trước
                             </button>
@@ -345,7 +345,7 @@ export default function KidsQuestionBankPage() {
                             <button
                               type="button"
                               onClick={() => removeQuestion(q.id, q.name)}
-                              className="font-semibold text-red"
+                              className="btn-edit-danger"
                             >
                               Xóa
                             </button>

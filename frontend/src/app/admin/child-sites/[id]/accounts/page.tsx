@@ -193,7 +193,7 @@ export default function ChildSiteAccountsPage() {
                           <button
                             type="button"
                             onClick={() => setExpandedUserId(isOpen ? null : a.userId)}
-                            className="text-xs font-semibold text-accent"
+                            className="btn-edit"
                           >
                             {isOpen ? "Đóng" : "Quản lý"}
                           </button>
@@ -357,7 +357,7 @@ function AccountDetailPanel({
         <div className="mb-2 flex items-center justify-between">
           <h3 className="text-sm font-semibold">Quyền theo khóa học</h3>
           {editingCourse === null && (
-            <button type="button" onClick={() => openEditor("new")} className="text-xs font-semibold text-accent">
+            <button type="button" onClick={() => openEditor("new")} className="btn-edit">
               + Gán quyền
             </button>
           )}
@@ -395,14 +395,14 @@ function AccountDetailPanel({
                       <button
                         type="button"
                         onClick={() => openEditor(g.courseShortname, g.capabilities)}
-                        className="text-xs font-semibold text-accent"
+                        className="btn-edit"
                       >
                         Sửa
                       </button>
                       <button
                         type="button"
                         onClick={() => clearGrant(g.courseShortname)}
-                        className="text-xs font-semibold text-red"
+                        className="btn-edit-danger"
                       >
                         Gỡ
                       </button>
@@ -488,7 +488,7 @@ function GrantEditorSync({
         >
           {saving ? "Đang lưu…" : "Lưu"}
         </button>
-        <button type="button" onClick={onCancel} className="text-xs text-muted">
+        <button type="button" onClick={onCancel} className="btn-edit-muted">
           Hủy
         </button>
       </div>

@@ -67,12 +67,12 @@ export function GridMatchingForm({
               placeholder="Chú giải (tùy chọn, vd: The alone condition)"
               className="input flex-1 text-sm"
             />
-            <button type="button" onClick={() => removeColumn(i)} className="text-xs text-red">
+            <button type="button" onClick={() => removeColumn(i)} className="btn-edit-danger">
               Xóa
             </button>
           </div>
         ))}
-        <button type="button" onClick={addColumn} className="text-sm font-semibold text-accent">
+        <button type="button" onClick={addColumn} className="btn-edit">
           + Thêm cột
         </button>
         {onKeyTableHeadingChange && (
@@ -119,12 +119,12 @@ export function GridMatchingForm({
                 </option>
               )}
             </select>
-            <button type="button" onClick={() => removeRow(i)} className="text-xs text-red">
+            <button type="button" onClick={() => removeRow(i)} className="btn-edit-danger">
               Xóa
             </button>
           </div>
         ))}
-        <button type="button" onClick={addRow} className="text-sm font-semibold text-accent">
+        <button type="button" onClick={addRow} className="btn-edit">
           + Thêm hàng
         </button>
       </div>

@@ -271,7 +271,7 @@ export default function AdminClassDetailPage() {
                         setName(detail.name);
                         setDescription(detail.description ?? "");
                       }}
-                      className="text-sm font-medium text-muted hover:text-text"
+                      className="btn-edit-muted"
                     >
                       Hủy
                     </button>
@@ -287,10 +287,10 @@ export default function AdminClassDetailPage() {
                     </p>
                   </div>
                   <div className="flex gap-4 text-sm font-semibold">
-                    <button type="button" onClick={() => setEditing(true)} className="text-primary">
+                    <button type="button" onClick={() => setEditing(true)} className="btn-edit">
                       Sửa
                     </button>
-                    <button type="button" onClick={removeClass} className="text-red">
+                    <button type="button" onClick={removeClass} className="btn-edit-danger">
                       Xóa lớp
                     </button>
                   </div>
@@ -318,7 +318,7 @@ export default function AdminClassDetailPage() {
                       <button
                         type="button"
                         onClick={() => unlinkCourse(c.courseId, c.title)}
-                        className="text-xs font-semibold text-red"
+                        className="btn-edit-danger"
                       >
                         Gỡ khỏi lớp
                       </button>
@@ -465,7 +465,7 @@ export default function AdminClassDetailPage() {
                             <button
                               type="button"
                               onClick={() => removeMember(m.userId, m.fullName)}
-                              className="text-xs font-semibold text-red"
+                              className="btn-edit-danger"
                             >
                               Gỡ khỏi lớp
                             </button>

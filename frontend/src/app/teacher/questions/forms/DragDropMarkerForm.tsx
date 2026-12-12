@@ -81,12 +81,12 @@ export function DragDropMarkerForm({
                 </option>
               )}
             </select>
-            <button type="button" onClick={() => removeItem(i)} className="text-xs text-red">
+            <button type="button" onClick={() => removeItem(i)} className="btn-edit-danger">
               Xóa
             </button>
           </div>
         ))}
-        <button type="button" onClick={addItem} className="text-sm font-semibold text-accent">
+        <button type="button" onClick={addItem} className="btn-edit">
           + Thêm mục
         </button>
       </div>

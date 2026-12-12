@@ -460,7 +460,7 @@ export default function QuestionBankPage() {
               <button
                 type="button"
                 onClick={() => setTypeFilter("")}
-                className="text-sm font-semibold text-muted hover:text-text"
+                className="btn-edit-muted"
               >
                 Xóa bộ lọc
               </button>
@@ -474,7 +474,7 @@ export default function QuestionBankPage() {
                 <button
                   type="button"
                   onClick={() => setImportResult(null)}
-                  className="text-faint hover:text-text"
+                  className="btn-edit-muted"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -515,7 +515,7 @@ export default function QuestionBankPage() {
                 <button
                   type="button"
                   onClick={() => setTextImportOpen(false)}
-                  className="text-faint hover:text-text"
+                  className="btn-edit-muted"
                 >
                   <X className="h-4 w-4" />
                 </button>
@@ -674,28 +674,28 @@ export default function QuestionBankPage() {
                             <button
                               type="button"
                               onClick={() => openPreview(q.id)}
-                              className="font-semibold text-accent"
+                              className="btn-edit"
                             >
                               Xem trước
                             </button>
                             <button
                               type="button"
                               onClick={() => setEditingId(q.id)}
-                              className="font-semibold text-primary"
+                              className="btn-edit"
                             >
                               Sửa
                             </button>
                             <button
                               type="button"
                               onClick={() => duplicateQuestion(q.id)}
-                              className="font-semibold text-muted"
+                              className="btn-edit-muted"
                             >
                               Nhân bản
                             </button>
                             <button
                               type="button"
                               onClick={() => removeQuestion(q.id, q.name)}
-                              className="font-semibold text-red"
+                              className="btn-edit-danger"
                             >
                               Xóa
                             </button>

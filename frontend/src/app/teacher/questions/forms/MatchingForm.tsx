@@ -58,7 +58,7 @@ export function MatchingForm({
               placeholder="Vế phải (đáp án đúng)"
               className="input flex-1 text-sm"
             />
-            <button type="button" onClick={() => removeRow(i)} className="shrink-0 text-xs text-red">
+            <button type="button" onClick={() => removeRow(i)} className="btn-edit-danger shrink-0">
               Xóa
             </button>
           </div>
@@ -80,7 +80,7 @@ export function MatchingForm({
           )}
         </div>
       ))}
-      <button type="button" onClick={addRow} className="text-sm font-semibold text-accent">
+      <button type="button" onClick={addRow} className="btn-edit">
         + Thêm cặp
       </button>
     </div>

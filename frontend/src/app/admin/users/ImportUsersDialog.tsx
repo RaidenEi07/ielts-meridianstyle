@@ -175,7 +175,7 @@ export function ImportUsersDialog({
               Không cần cột mật khẩu: hệ thống tự tạo mật khẩu ngẫu nhiên cho từng tài khoản mới và hiện ở bước sau.
               Mỗi lần nhập được nhiều dòng; file lớn sẽ tự chia thành nhiều lượt.
             </p>
-            <button type="button" onClick={downloadTemplate} className="mt-2 text-sm font-semibold text-accent hover:underline">
+            <button type="button" onClick={downloadTemplate} className="btn-edit mt-2">
               Tải file mẫu (CSV)
             </button>
           </div>
@@ -271,7 +271,7 @@ export function ImportUsersDialog({
           )}
 
           <div className="flex justify-end gap-3">
-            <button type="button" onClick={onClose} className="rounded-lg px-4 py-2 text-sm font-medium text-muted hover:text-text">
+            <button type="button" onClick={onClose} className="rounded-lg border border-border px-4 py-2 text-sm font-medium text-muted hover:text-text">
               Hủy
             </button>
             <button

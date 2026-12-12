@@ -347,7 +347,7 @@ export default function AdminUsersPage() {
             <button
               type="button"
               onClick={() => setSelected(new Set())}
-              className="text-xs font-semibold text-muted underline hover:text-text"
+              className="btn-edit-muted"
             >
               Bỏ chọn
             </button>
@@ -477,7 +477,7 @@ export default function AdminUsersPage() {
                               type="button"
                               onClick={() => revokeRole(ra.id)}
                               title="Thu hồi vai trò"
-                              className="text-primary/70 hover:text-red"
+                              className="btn-edit-danger"
                             >
                               ×
                             </button>
@@ -522,7 +522,7 @@ export default function AdminUsersPage() {
                                 type="button"
                                 onClick={() => unassignStudent(u.id, s.id)}
                                 title="Gỡ khỏi giáo viên này"
-                                className="text-green/70 hover:text-red"
+                                className="btn-edit-danger"
                               >
                                 ×
                               </button>
@@ -536,7 +536,7 @@ export default function AdminUsersPage() {
                         <button
                           type="button"
                           onClick={() => setEditingUserId((v) => (v === u.id ? null : u.id))}
-                          className="whitespace-nowrap text-xs font-semibold text-primary"
+                          className="btn-edit whitespace-nowrap"
                         >
                           Sửa
                         </button>

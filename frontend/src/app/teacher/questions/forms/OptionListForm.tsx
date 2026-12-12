@@ -65,12 +65,12 @@ export function OptionListForm({
             placeholder={`Lựa chọn ${i + 1}`}
             className="input flex-1 text-sm"
           />
-          <button type="button" onClick={() => removeRow(i)} className="text-xs text-red">
+          <button type="button" onClick={() => removeRow(i)} className="btn-edit-danger">
             Xóa
           </button>
         </div>
       ))}
-      <button type="button" onClick={addRow} className="text-sm font-semibold text-accent">
+      <button type="button" onClick={addRow} className="btn-edit">
         + Thêm lựa chọn
       </button>
     </div>

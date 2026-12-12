@@ -89,13 +89,13 @@ export function TrueFalseForm({
                 placeholder={`Lựa chọn ${i + 1}`}
                 className="input flex-1 text-sm"
               />
-              <button type="button" onClick={() => removeRow(i)} className="text-xs text-red">
+              <button type="button" onClick={() => removeRow(i)} className="btn-edit-danger">
                 Xóa
               </button>
             </div>
           ))}
         </div>
-        <button type="button" onClick={addRow} className="mt-2 text-sm font-semibold text-accent">
+        <button type="button" onClick={addRow} className="btn-edit mt-2">
           + Thêm lựa chọn
         </button>
       </div>

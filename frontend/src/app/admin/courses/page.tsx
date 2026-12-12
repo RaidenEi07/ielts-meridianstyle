@@ -204,7 +204,7 @@ function CategoryPanel({
           <button
             type="button"
             onClick={() => setCreating((v) => !v)}
-            className="text-xs font-semibold text-accent"
+            className="btn-edit"
           >
             {creating ? "Hủy" : "+ Mới"}
           </button>

@@ -436,7 +436,7 @@ export default function AdminCourseGradebookPage() {
                     <button
                       type="button"
                       onClick={() => setSelected(new Set())}
-                      className="ml-auto whitespace-nowrap font-semibold text-muted hover:text-text"
+                      className="btn-edit-muted ml-auto whitespace-nowrap"
                     >
                       Bỏ chọn
                     </button>
@@ -568,7 +568,7 @@ export default function AdminCourseGradebookPage() {
                                   data-testid={`course-remove-${s.username}`}
                                   onClick={() => removeMember(s.userId, s.userName)}
                                   disabled={busyMember === s.userId}
-                                  className="flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-red hover:underline disabled:opacity-50"
+                                  className="btn-edit-danger flex items-center gap-1 whitespace-nowrap"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" /> Xóa khỏi khóa
                                 </button>
@@ -817,7 +817,7 @@ function SectionScores({
         <button
           type="button"
           onClick={back}
-          className="flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline"
+          className="btn-edit flex items-center gap-1.5"
         >
           <ArrowLeft className="h-4 w-4" /> Tất cả section
         </button>

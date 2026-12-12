@@ -51,7 +51,7 @@ export function PartPreviewModal({
           <button
             type="button"
             onClick={onClose}
-            className="flex shrink-0 items-center gap-1 text-sm text-muted hover:text-text"
+            className="btn-edit-muted flex shrink-0 items-center gap-1"
           >
             Đóng <X className="h-4 w-4" />
           </button>

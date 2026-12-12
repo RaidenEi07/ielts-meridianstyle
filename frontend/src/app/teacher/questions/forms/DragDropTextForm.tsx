@@ -131,16 +131,16 @@ export function DragDropTextForm({
               type="button"
               onClick={() => duplicateItem(i)}
               title="Đáp án này cũng đúng cho 1 ô trống khác (vd &quot;may use any letter more than once&quot;) — thêm 1 dòng cùng nội dung để gắn ô trống thứ 2, học viên sẽ chỉ thấy 1 thẻ dùng được nhiều lần"
-              className="text-xs font-semibold text-accent"
+              className="btn-edit"
             >
               Nhân đôi
             </button>
-            <button type="button" onClick={() => removeItem(i)} className="text-xs text-red">
+            <button type="button" onClick={() => removeItem(i)} className="btn-edit-danger">
               Xóa
             </button>
           </div>
         ))}
-        <button type="button" onClick={addItem} className="text-sm font-semibold text-accent">
+        <button type="button" onClick={addItem} className="btn-edit">
           + Thêm mục
         </button>
       </div>

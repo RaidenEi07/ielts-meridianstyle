@@ -106,12 +106,12 @@ export function EssayForm({
               placeholder={`Tiêu chí ${i + 1}`}
               className="input flex-1 text-sm"
             />
-            <button type="button" onClick={() => removeCriterion(i)} className="text-xs text-red">
+            <button type="button" onClick={() => removeCriterion(i)} className="btn-edit-danger">
               Xóa
             </button>
           </div>
         ))}
-        <button type="button" onClick={addCriterion} className="text-sm font-semibold text-accent">
+        <button type="button" onClick={addCriterion} className="btn-edit">
           + Thêm tiêu chí
         </button>
       </div>

@@ -356,7 +356,7 @@ function QuizSettingsForm({
             </span>
           )}
         </div>
-        <button type="button" onClick={remove} className="text-sm text-red">
+        <button type="button" onClick={remove} className="btn-edit-danger">
           Xóa quiz
         </button>
       </div>
@@ -569,7 +569,7 @@ function PagesPanel({
               setPageNumber(nextNumber);
               setAdding(true);
             }}
-            className="text-sm font-semibold text-accent"
+            className="btn-edit"
           >
             + Thêm trang
           </button>
@@ -606,7 +606,7 @@ function PagesPanel({
                 <button
                   type="button"
                   onClick={() => setEditingPassage(passage)}
-                  className="flex items-center gap-1 text-xs font-semibold text-accent"
+                  className="btn-edit flex items-center gap-1"
                 >
                   <PenLine className="h-3.5 w-3.5" /> Sửa passage
                 </button>
@@ -614,14 +614,14 @@ function PagesPanel({
               <button
                 type="button"
                 onClick={() => startEditPage(p)}
-                className="flex items-center gap-1 text-xs font-semibold text-accent"
+                className="btn-edit flex items-center gap-1"
               >
                 <PenLine className="h-3.5 w-3.5" /> Sửa
               </button>
               <button
                 type="button"
                 onClick={() => removePage(p.id)}
-                className="flex items-center gap-1 text-xs font-semibold text-red"
+                className="btn-edit-danger flex items-center gap-1"
               >
                 <Trash2 className="h-3.5 w-3.5" /> Xóa
               </button>
@@ -669,7 +669,7 @@ function PagesPanel({
               <button
                 type="button"
                 onClick={() => setCreatingPassage(true)}
-                className="ml-auto text-sm font-semibold text-accent"
+                className="btn-edit ml-auto"
               >
                 + Tạo Passage mới
               </button>
@@ -1193,7 +1193,7 @@ function QuestionsPanel({
                 <button
                   type="button"
                   onClick={() => openPartPreview(group)}
-                  className="text-xs font-semibold text-muted hover:text-text"
+                  className="btn-edit-muted"
                   title="Xem trước cả Part (đoạn văn/audio + mọi câu hỏi cùng Part, đúng thứ tự thi thật)"
                 >
                   Xem trước cả Part →
@@ -1285,14 +1285,14 @@ function QuestionsPanel({
                               type="button"
                               onClick={() => openGroupIntroEditor(q)}
                               title="Đoạn hướng dẫn dùng chung cho nhóm câu hỏi bắt đầu từ đây (vd 'Questions 14-19, Choose...') - không đụng nội dung câu hỏi ở ngân hàng câu hỏi"
-                              className={`text-xs font-semibold ${q.groupIntro ? "text-accent" : "text-faint hover:text-accent"}`}
+                              className={q.groupIntro ? "btn-edit" : "btn-edit-muted"}
                             >
                               {q.groupIntro ? "Tiêu đề nhóm ✓" : "+ Tiêu đề nhóm"}
                             </button>
                             <button
                               type="button"
                               onClick={() => openPreview(q.questionId)}
-                              className="text-xs font-semibold text-muted hover:text-text"
+                              className="btn-edit-muted"
                               title="Xem trước riêng câu hỏi này (không kèm đoạn văn/audio/câu khác cùng Part — bấm 'Xem trước cả Part' ở đầu nhóm nếu cần đủ ngữ cảnh)"
                             >
                               Xem trước
@@ -1300,14 +1300,14 @@ function QuestionsPanel({
                             <button
                               type="button"
                               onClick={() => openEdit(q.questionId)}
-                              className="text-xs font-semibold text-primary"
+                              className="btn-edit"
                             >
                               Sửa
                             </button>
                             <button
                               type="button"
                               onClick={() => removeQuestion(q.quizQuestionId)}
-                              className="text-xs text-red"
+                              className="btn-edit-danger"
                             >
                               Gỡ
                             </button>
@@ -1372,7 +1372,7 @@ function QuestionsPanel({
           >
             <div className="mb-3 flex items-center justify-between">
               <h3 className="text-sm font-semibold">Sửa câu hỏi</h3>
-              <button type="button" onClick={closeEdit} className="text-xs text-muted">
+              <button type="button" onClick={closeEdit} className="btn-edit-muted">
                 Đóng
               </button>
             </div>
@@ -1439,7 +1439,7 @@ function QuestionsPanel({
                 + Tạo câu hỏi mới
               </button>
             </div>
-            <button type="button" onClick={() => setPicking(false)} className="text-xs text-muted">
+            <button type="button" onClick={() => setPicking(false)} className="btn-edit-muted">
               Đóng
             </button>
             {pickerTab === "bank" && (
@@ -1539,7 +1539,7 @@ function QuestionsPanel({
                               e.stopPropagation();
                               openPreview(q.id);
                             }}
-                            className="text-xs font-semibold text-muted hover:text-text"
+                            className="btn-edit-muted"
                           >
                             Xem trước
                           </button>
@@ -1550,7 +1550,7 @@ function QuestionsPanel({
                               e.stopPropagation();
                               openEdit(q.id);
                             }}
-                            className="text-xs font-semibold text-primary"
+                            className="btn-edit"
                           >
                             Sửa
                           </button>

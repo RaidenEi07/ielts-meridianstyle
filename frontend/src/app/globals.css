@@ -373,3 +373,57 @@ button:not(:disabled):active {
   border-radius: 8px;
   max-width: 100%;
 }
+
+/* Nút thao tác trong các trang soạn/quản trị (Sửa, Ẩn, + Quiz, Xóa...): có viền + nền để nhìn ra ngay là nút bấm,
+   nút xóa/gỡ màu đỏ tách biệt — trước đây chỉ là chữ màu trơn, dễ bấm nhầm. Đặt trong @layer components để class
+   tiện ích Tailwind (ml-auto, mt-2, flex...) vẫn ghi đè được khi cần. */
+@layer components {
+  .btn-edit,
+  .btn-edit-danger,
+  .btn-edit-muted {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.25rem;
+    min-height: 1.75rem;
+    padding: 0.25rem 0.625rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface);
+    font-size: 0.8rem;
+    font-weight: 600;
+    line-height: 1.2;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s;
+  }
+  .btn-edit {
+    color: var(--accent);
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  .btn-edit:hover:not(:disabled) {
+    background: var(--accent-soft);
+    border-color: var(--accent);
+  }
+  .btn-edit-danger {
+    color: var(--red);
+    border-color: color-mix(in srgb, var(--red) 45%, transparent);
+  }
+  .btn-edit-danger:hover:not(:disabled) {
+    background: var(--red-soft);
+    border-color: var(--red);
+  }
+  .btn-edit-muted {
+    color: var(--muted);
+  }
+  .btn-edit-muted:hover:not(:disabled) {
+    color: var(--text);
+    border-color: var(--muted);
+  }
+  .btn-edit:disabled,
+  .btn-edit-danger:disabled,
+  .btn-edit-muted:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
