@@ -151,7 +151,14 @@ export default function AdminCourseGradebookPage() {
   async function bulkChangeRole() {
     const ids = [...selected];
     const label = bulkRole === "teacher" ? "Giáo viên" : "Học viên";
-    if (!(await confirm(`Đặt vai trò trong khóa là ${label} cho ${ids.length} tài khoản đã chọn?`))) return;
+    if (
+      !(await confirm(`Đặt vai trò trong khóa là ${label} cho ${ids.length} tài khoản đã chọn?`, {
+        title: "Đổi vai trò trong khóa",
+        confirmLabel: "Đổi vai trò",
+        danger: false,
+      }))
+    )
+      return;
     setBulkBusy(true);
     try {
       const r = await courseMembersApi.setRoleBulk(token, courseId, ids, bulkRole);
