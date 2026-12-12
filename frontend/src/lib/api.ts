@@ -18,6 +18,7 @@ import type {
   CourseAudienceGroup,
   CourseDetail,
   CourseGradebook,
+  CourseMember,
   AddMembersResult,
   BulkEnrollResult,
   BulkStatusResult,
@@ -917,6 +918,22 @@ export const gradingAdminApi = {
       body: req,
       token,
     }),
+};
+
+/** Thành viên 1 khóa: vai trò TRONG khóa (Học viên/Giáo viên) + gỡ ghi danh — bảng "Học viên đăng ký". */
+export const courseMembersApi = {
+  list: (token: string, courseId: number) =>
+    apiFetch<CourseMember[]>(`/api/courses/${courseId}/members`, { token }),
+
+  setRole: (token: string, courseId: number, userId: string, role: "student" | "teacher") =>
+    apiFetch<CourseMember>(`/api/courses/${courseId}/members/${userId}/role`, {
+      method: "PUT",
+      body: { role },
+      token,
+    }),
+
+  remove: (token: string, courseId: number, userId: string) =>
+    apiFetch<void>(`/api/courses/${courseId}/members/${userId}`, { method: "DELETE", token }),
 };
 
 export const reportApi = {

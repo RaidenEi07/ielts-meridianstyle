@@ -2,14 +2,17 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Download, FileText, Layers, Search, UserCheck, Users } from "lucide-react";
+import { ArrowLeft, Download, FileText, Layers, Search, Trash2, UserCheck, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
-import { ApiError, authApi, reportApi } from "@/lib/api";
+import { ApiError, authApi, courseMembersApi, reportApi } from "@/lib/api";
 import { downloadCsvTable } from "@/lib/csvDownload";
-import type { CourseGradebook, SectionGradebook } from "@/lib/types";
+import type { CourseGradebook, CourseMember, SectionGradebook } from "@/lib/types";
 import { useAuthStore } from "@/store/auth";
+import { useConfirm } from "@/store/confirm";
+import { useToast } from "@/store/toast";
 import { CourseClassesPanel } from "./CourseClassesPanel";
+import { CourseEnrolUserPanel } from "./CourseEnrolUserPanel";
 
 type Tab = "enrolled" | "students" | "sections" | "quizzes";
 
@@ -60,6 +63,14 @@ export default function AdminCourseGradebookPage() {
   const [tab, setTab] = useState<Tab>("enrolled");
   const [quizSearch, setQuizSearch] = useState("");
   const [enrolledSearch, setEnrolledSearch] = useState("");
+  // Vai trò TRONG khóa của từng người (Học viên/Giáo viên) — tải riêng, ghép theo userId vào bảng.
+  const [members, setMembers] = useState<Map<string, CourseMember>>(new Map());
+  const [busyMember, setBusyMember] = useState<string | null>(null);
+  const caps = useAuthStore((s) => s.systemCapabilities);
+  const canRemove = caps.includes("enrollment:manage");
+  const canAssignRole = caps.includes("role:assign");
+  const confirm = useConfirm();
+  const toast = useToast();
 
   useEffect(() => {
     if (!hydrated) return;
@@ -93,6 +104,43 @@ export default function AdminCourseGradebookPage() {
       .courseGradebook(token, courseId)
       .then(setData)
       .catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được sổ điểm"));
+    courseMembersApi
+      .list(token, courseId)
+      .then((list) => setMembers(new Map(list.map((m) => [m.userId, m]))))
+      .catch(() => setMembers(new Map()));
+  }
+
+  async function changeRole(userId: string, name: string, role: "student" | "teacher") {
+    setBusyMember(userId);
+    try {
+      const m = await courseMembersApi.setRole(token, courseId, userId, role);
+      setMembers((prev) => new Map(prev).set(userId, m));
+      toast.success(`${name}: vai trò trong khóa là ${role === "teacher" ? "Giáo viên" : "Học viên"}.`);
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Không đổi được vai trò");
+    } finally {
+      setBusyMember(null);
+    }
+  }
+
+  async function removeMember(userId: string, name: string) {
+    if (
+      !(await confirm(
+        `Xóa ${name} khỏi khóa này? Tài khoản sẽ mất quyền vào học khóa và mất vai trò trong khóa. ` +
+          "Tài khoản và các bài đã làm vẫn được giữ; ghi danh lại thì xem lại được điểm cũ.",
+      ))
+    )
+      return;
+    setBusyMember(userId);
+    try {
+      await courseMembersApi.remove(token, courseId, userId);
+      toast.success(`Đã xóa ${name} khỏi khóa.`);
+      loadGradebook();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Không xóa được ghi danh");
+    } finally {
+      setBusyMember(null);
+    }
   }
 
   useEffect(() => {
@@ -138,7 +186,7 @@ export default function AdminCourseGradebookPage() {
     if (!data) return;
     downloadCsvTable(
       `hoc-vien-${slug(data.courseTitle)}.csv`,
-      ["Họ tên", "Tên đăng nhập", "Email", "Ngày ghi danh", "Số đề đã làm", "Tổng số đề", "Hoạt động gần nhất"],
+      ["Họ tên", "Tên đăng nhập", "Email", "Ngày ghi danh", "Số đề đã làm", "Tổng số đề", "Hoạt động gần nhất", "Vai trò trong khóa"],
       filteredEnrolled.map((s) => [
         s.userName,
         s.username,
@@ -147,6 +195,7 @@ export default function AdminCourseGradebookPage() {
         s.quizzesAttempted,
         s.totalQuizzes,
         fmtDate(s.lastActivity),
+        members.get(s.userId)?.courseRole === "teacher" ? "Giáo viên" : "Học viên",
       ]),
     );
   }
@@ -216,6 +265,12 @@ export default function AdminCourseGradebookPage() {
             {tab === "enrolled" && (
               <div className="space-y-3">
                 <CourseClassesPanel token={token} courseId={courseId} onChanged={loadGradebook} />
+                <CourseEnrolUserPanel
+                  token={token}
+                  courseId={courseId}
+                  enrolledIds={new Set(data.students.map((s) => s.userId))}
+                  onChanged={loadGradebook}
+                />
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div className="relative w-full max-w-sm">
                     <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
@@ -254,12 +309,14 @@ export default function AdminCourseGradebookPage() {
                         <th className="px-4 py-3 font-semibold">Ngày ghi danh</th>
                         <th className="px-4 py-3 font-semibold">Đã làm / Tổng đề</th>
                         <th className="px-4 py-3 font-semibold">Hoạt động gần nhất</th>
+                        <th className="px-4 py-3 font-semibold">Vai trò trong khóa</th>
+                        {canRemove && <th className="px-4 py-3 font-semibold">Thao tác</th>}
                       </tr>
                     </thead>
                     <tbody>
                       {filteredEnrolled.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="px-4 py-6 text-center text-muted">
+                          <td colSpan={canRemove ? 7 : 6} className="px-4 py-6 text-center text-muted">
                             {data.students.length === 0 ? (
                               <>
                                 Chưa có học viên ghi danh khóa này. Ghi danh học viên tại{" "}
@@ -291,6 +348,40 @@ export default function AdminCourseGradebookPage() {
                               {s.quizzesAttempted}/{s.totalQuizzes}
                             </td>
                             <td className="px-4 py-3 text-muted">{fmtDate(s.lastActivity)}</td>
+                            <td className="px-4 py-3">
+                              {canAssignRole ? (
+                                <select
+                                  data-testid={`course-role-${s.username}`}
+                                  value={members.get(s.userId)?.courseRole ?? "student"}
+                                  disabled={busyMember === s.userId || !members.has(s.userId)}
+                                  onChange={(e) =>
+                                    changeRole(s.userId, s.userName, e.target.value as "student" | "teacher")
+                                  }
+                                  className="input py-1 text-sm"
+                                  aria-label={`Vai trò của ${s.userName} trong khóa`}
+                                >
+                                  <option value="student">Học viên</option>
+                                  <option value="teacher">Giáo viên</option>
+                                </select>
+                              ) : (
+                                <span className="text-muted">
+                                  {members.get(s.userId)?.courseRole === "teacher" ? "Giáo viên" : "Học viên"}
+                                </span>
+                              )}
+                            </td>
+                            {canRemove && (
+                              <td className="px-4 py-3">
+                                <button
+                                  type="button"
+                                  data-testid={`course-remove-${s.username}`}
+                                  onClick={() => removeMember(s.userId, s.userName)}
+                                  disabled={busyMember === s.userId}
+                                  className="flex items-center gap-1 text-sm font-semibold text-red hover:underline disabled:opacity-50"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" /> Xóa khỏi khóa
+                                </button>
+                              </td>
+                            )}
                           </tr>
                         ))
                       )}

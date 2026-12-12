@@ -11,7 +11,7 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { BarChart3, Search, X } from "lucide-react";
+import { BarChart3, Eye, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { BulkRenameDialog } from "@/components/BulkRenameDialog";
 import { CharacterDubbingEditor } from "@/components/CharacterDubbingEditor";
@@ -297,6 +297,17 @@ function CourseEditForm({
             className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-accent hover:bg-soft"
           >
             <BarChart3 className="h-4 w-4" /> Học viên & điểm số
+          </Link>
+          {/* Mở trang khóa đúng như học viên thấy (ẩn section bị ẩn, khóa nội dung theo ghi danh…) ở tab mới,
+              để admin vừa sửa vừa xem kết quả. Bấm "Làm bài" ở đó sẽ tạo lượt làm bài thật của tài khoản admin. */}
+          <Link
+            href={`/courses/${course.id}`}
+            target="_blank"
+            rel="noopener"
+            data-testid="course-preview-as-student"
+            className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-accent hover:bg-soft"
+          >
+            <Eye className="h-4 w-4" /> Xem như học viên
           </Link>
           <DistributeCourseButton courseId={course.id} token={token} />
           <button type="button" onClick={remove} className="text-sm text-red">

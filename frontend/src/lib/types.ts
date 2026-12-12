@@ -605,6 +605,13 @@ export interface SystemAnalytics {
 
 /** 1 dòng học viên trong sổ điểm CẢ khóa học — khác GradebookRow (1 dòng = 1
  * quiz của 1 học viên), ở đây gộp theo học viên trên toàn bộ đề trong khóa. */
+/** Vai trò của 1 tài khoản TRONG 1 khóa (không phải vai trò hệ thống). */
+export interface CourseMember {
+  userId: string;
+  enrollmentId: number;
+  courseRole: "student" | "teacher";
+}
+
 export interface CourseGradebookStudentRow {
   userId: string;
   userName: string;
