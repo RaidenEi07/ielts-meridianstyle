@@ -265,14 +265,17 @@ export function groupByInstructionIntro(items: QuestionOrGroup[]): QuestionOrGro
  * Không kế thừa từ câu dạng khác — tránh "Choose the correct letter" của nhóm trắc nghiệm hiện trên bài viết. */
 export function essayGroupIntros(questions: PlayerQuestion[]): Map<number, string | null> {
   const result = new Map<number, string | null>();
-  let prev: PlayerQuestion | null = null;
+  // attempt.questions đến theo sort_order TRỘN giữa các Part (câu Part 1 xen câu Part 2), nên "câu liền trước" phải
+  // tính riêng trong từng Part — không thì Task 2 đứng sau 1 câu trắc nghiệm của Part khác và mất tiêu đề.
+  const prevByPage = new Map<number | null, PlayerQuestion>();
   for (const q of questions) {
+    const pageKey = q.pageId ?? null;
+    const prev = prevByPage.get(pageKey);
     if (isExamTaskEssay(q)) {
-      const inherited =
-        prev && isExamTaskEssay(prev) && prev.pageId === q.pageId ? (result.get(prev.quizQuestionId) ?? null) : null;
+      const inherited = prev && isExamTaskEssay(prev) ? (result.get(prev.quizQuestionId) ?? null) : null;
       result.set(q.quizQuestionId, q.groupIntro?.trim() ? q.groupIntro : inherited);
     }
-    prev = q;
+    prevByPage.set(pageKey, q);
   }
   return result;
 }
