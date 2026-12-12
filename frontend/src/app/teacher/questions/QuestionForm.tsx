@@ -25,6 +25,7 @@ import type {
 import { useToast } from "@/store/toast";
 import { DragDropMarkerForm } from "./forms/DragDropMarkerForm";
 import { DragDropTextForm } from "./forms/DragDropTextForm";
+import { isBlankHtml } from "@/components/exam/EssayRichAnswer";
 import { EssayForm } from "./forms/EssayForm";
 import { GridMatchingForm } from "./forms/GridMatchingForm";
 import { MatchingForm } from "./forms/MatchingForm";
@@ -163,6 +164,9 @@ export function QuestionForm({
   const [essayTimeLimit, setEssayTimeLimit] = useState(
     initSettings?.timeLimit != null ? String(initSettings.timeLimit) : "",
   );
+  const [essayResponseTemplate, setEssayResponseTemplate] = useState(
+    typeof initSettings?.responseTemplate === "string" ? initSettings.responseTemplate : "",
+  );
   const [essayRubric, setEssayRubric] = useState<string[]>(
     Array.isArray(initSettings?.rubric) ? (initSettings!.rubric as string[]) : [],
   );
@@ -207,6 +211,7 @@ export function QuestionForm({
           wordLimit: essayWordLimit ? Number(essayWordLimit) : undefined,
           timeLimit: essayTimeLimit ? Number(essayTimeLimit) : undefined,
           rubric: essayRubric.filter((r) => r.trim().length > 0),
+          responseTemplate: isBlankHtml(essayResponseTemplate) ? undefined : essayResponseTemplate,
         };
       case "DRAG_DROP_TEXT":
         return {
@@ -534,6 +539,9 @@ export function QuestionForm({
               onTimeLimitChange={setEssayTimeLimit}
               rubric={essayRubric}
               onRubricChange={setEssayRubric}
+              responseTemplate={essayResponseTemplate}
+              onResponseTemplateChange={setEssayResponseTemplate}
+              token={token}
             />
           )}
           {type === "DRAG_DROP_TEXT" && (

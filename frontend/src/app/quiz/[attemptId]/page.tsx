@@ -704,6 +704,11 @@ function QuizPlayerPageInner() {
                     timeLimit={(step.question.settings as { timeLimit?: number } | null)?.timeLimit}
                     value={answers[step.question.quizQuestionId]?.text ?? ""}
                     onChange={(text) => setAnswer(step.question, { text })}
+                    responseTemplate={
+                      (step.question.settings as { responseTemplate?: string } | null)?.responseTemplate
+                    }
+                    html={answers[step.question.quizQuestionId]?.html}
+                    onRichChange={(text, html) => setAnswer(step.question, { text, html })}
                     readOnly={Boolean(reviewMap?.get(step.question.quizQuestionId))}
                   />
                 )}

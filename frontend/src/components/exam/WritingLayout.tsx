@@ -1,6 +1,7 @@
 "use client";
 
 import { stripInlineTextColors } from "@/lib/sanitizeHtml";
+import { EssayRichAnswer, isBlankHtml } from "./EssayRichAnswer";
 import { ResizableSplit } from "./ResizableSplit";
 
 function wordCount(text: string): number {
@@ -21,6 +22,9 @@ export function WritingLayout({
   timeLimit,
   value,
   onChange,
+  responseTemplate,
+  html,
+  onRichChange,
   readOnly = false,
 }: {
   taskNumber: number;
@@ -32,9 +36,19 @@ export function WritingLayout({
   timeLimit?: number;
   value: string;
   onChange: (text: string) => void;
+  /** Khung trả lời giáo viên đặt sẵn (HTML, vd 1 bảng). Có khung → ô soạn có định dạng điền sẵn khung. */
+  responseTemplate?: string | null;
+  /** Bài đã viết dạng HTML (chỉ có ở câu có khung trả lời). */
+  html?: string | null;
+  onRichChange?: (text: string, html: string) => void;
   readOnly?: boolean;
 }) {
-  const wc = wordCount(value);
+  // Bài đã có html thì luôn mở lại dạng có định dạng (kể cả khi khung bị gỡ sau đó).
+  const rich = Boolean(html) || !isBlankHtml(responseTemplate);
+  // Chưa sửa gì thì ô soạn đang hiện nguyên khung → đếm từ theo khung để con số khớp với cái đang thấy.
+  const wc = wordCount(
+    value || (rich && !html ? (responseTemplate ?? "").replace(/<[^>]*>/g, " ").replace(/&nbsp;/g, " ") : ""),
+  );
   const instruction = timeLimit
     ? `You should spend about ${timeLimit} minutes on this task. Write at least ${wordLimit} words.`
     : `Write at least ${wordLimit} words.`;
@@ -51,28 +65,46 @@ export function WritingLayout({
           {groupIntro && (
             <div
               className="prose prose-sm dark:prose-invert mb-3 max-w-none border-b border-border pb-3"
-              dangerouslySetInnerHTML={{ __html: stripInlineTextColors(groupIntro) }}
+              dangerouslySetInnerHTML={{
+                __html: stripInlineTextColors(groupIntro),
+              }}
             />
           )}
           <p className="mb-3 text-sm italic text-muted">{instruction}</p>
           <div
             className="prose prose-sm dark:prose-invert max-w-none"
-            style={{ fontFamily: "var(--font-serif)", fontSize: "15.5px", lineHeight: 1.8 }}
+            style={{
+              fontFamily: "var(--font-serif)",
+              fontSize: "15.5px",
+              lineHeight: 1.8,
+            }}
             dangerouslySetInnerHTML={{ __html: stripInlineTextColors(stem) }}
           />
         </div>
       }
       right={
         <div className="flex h-full flex-col" data-testid="writing-answer">
-          <textarea
-            value={value}
-            readOnly={readOnly}
-            onChange={(e) => onChange(e.target.value)}
-            placeholder="Viết bài của bạn tại đây…"
-            spellCheck={false}
-            className="min-h-0 flex-1 resize-none border-0 bg-transparent px-6 py-5 text-text outline-none"
-            style={{ fontFamily: "var(--font-serif)", fontSize: "15.5px", lineHeight: 1.9 }}
-          />
+          {rich ? (
+            <EssayRichAnswer
+              html={html || responseTemplate || ""}
+              onChange={(text, h) => onRichChange?.(text, h)}
+              readOnly={readOnly}
+            />
+          ) : (
+            <textarea
+              value={value}
+              readOnly={readOnly}
+              onChange={(e) => onChange(e.target.value)}
+              placeholder="Viết bài của bạn tại đây…"
+              spellCheck={false}
+              className="min-h-0 flex-1 resize-none border-0 bg-transparent px-6 py-5 text-text outline-none"
+              style={{
+                fontFamily: "var(--font-serif)",
+                fontSize: "15.5px",
+                lineHeight: 1.9,
+              }}
+            />
+          )}
           <div className="flex items-center justify-between border-t border-border px-6 py-2 text-sm">
             <span
               data-testid="writing-wordcount"

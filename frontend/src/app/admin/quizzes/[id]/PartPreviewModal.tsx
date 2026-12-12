@@ -1,5 +1,6 @@
 "use client";
 
+import { EssayAnswerView, isBlankHtml } from "@/components/exam/EssayRichAnswer";
 import { Eye, FileText, X } from "lucide-react";
 import { useState } from "react";
 import { QuestionRenderer } from "@/components/QuestionRenderer";
@@ -110,12 +111,21 @@ export function PartPreviewModal({
                           className="prose prose-sm dark:prose-invert mb-2 max-w-none font-medium"
                           dangerouslySetInnerHTML={{ __html: stripInlineTextColors(q.stem ?? "") }}
                         />
-                        <textarea
-                          placeholder="Học viên sẽ viết bài tại đây…"
-                          rows={4}
-                          className="input mt-2 w-full text-sm"
-                          disabled
-                        />
+                        {(() => {
+                          const tpl = (q.settings as { responseTemplate?: string } | null)?.responseTemplate;
+                          return tpl && !isBlankHtml(tpl) ? (
+                            <div className="mt-2 rounded-lg border border-border p-3">
+                              <EssayAnswerView html={tpl} />
+                            </div>
+                          ) : (
+                            <textarea
+                              placeholder="Học viên sẽ viết bài tại đây…"
+                              rows={4}
+                              className="input mt-2 w-full text-sm"
+                              disabled
+                            />
+                          );
+                        })()}
                         <p className="mt-1 text-xs text-muted">Luôn chấm tay, không tự động.</p>
                       </div>
                     ) : (

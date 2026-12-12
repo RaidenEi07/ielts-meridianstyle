@@ -1,5 +1,6 @@
 "use client";
 
+import { EssayAnswerView, isBlankHtml } from "@/components/exam/EssayRichAnswer";
 import { Eye, FileText, X } from "lucide-react";
 import { useState } from "react";
 import { QuestionRenderer } from "@/components/QuestionRenderer";
@@ -67,12 +68,19 @@ export function PreviewModal({ question, onClose }: { question: QuestionDetail; 
               {typeof settings.wordLimit === "number" && (
                 <p className="text-xs text-muted">Giới hạn: {settings.wordLimit} từ</p>
               )}
-              <textarea
-                placeholder="Học viên sẽ viết bài tại đây…"
-                rows={4}
-                className="input mt-2 w-full text-sm"
-                disabled
-              />
+              {typeof settings.responseTemplate === "string" && !isBlankHtml(settings.responseTemplate) ? (
+                <div className="mt-2 rounded-lg border border-border p-3">
+                  <p className="mb-1 text-xs text-muted">Khung trả lời có sẵn trong ô làm bài:</p>
+                  <EssayAnswerView html={settings.responseTemplate} />
+                </div>
+              ) : (
+                <textarea
+                  placeholder="Học viên sẽ viết bài tại đây…"
+                  rows={4}
+                  className="input mt-2 w-full text-sm"
+                  disabled
+                />
+              )}
               <p className="mt-1 text-xs text-muted">Luôn chấm tay, không tự động.</p>
             </div>
           ) : (

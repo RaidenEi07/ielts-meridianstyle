@@ -1,5 +1,7 @@
 "use client";
 
+import { RichTextEditor } from "@/components/RichTextEditor";
+
 export function EssayForm({
   wordLimit,
   onWordLimitChange,
@@ -7,6 +9,9 @@ export function EssayForm({
   onTimeLimitChange,
   rubric,
   onRubricChange,
+  responseTemplate,
+  onResponseTemplateChange,
+  token,
 }: {
   wordLimit: string;
   onWordLimitChange: (v: string) => void;
@@ -17,6 +22,10 @@ export function EssayForm({
   onTimeLimitChange: (v: string) => void;
   rubric: string[];
   onRubricChange: (v: string[]) => void;
+  /** Khung trả lời (HTML) điền sẵn vào ô làm bài của học viên — giống "Response template" của Moodle. */
+  responseTemplate: string;
+  onResponseTemplateChange: (v: string) => void;
+  token: string;
 }) {
   function updateCriterion(i: number, v: string) {
     onRubricChange(rubric.map((r, idx) => (idx === i ? v : r)));
@@ -50,6 +59,16 @@ export function EssayForm({
             className="input w-32 text-sm"
           />
         </label>
+      </div>
+      <div data-testid="essay-response-template">
+        <span className="mb-1 block text-xs font-medium text-muted">Khung trả lời (Response template)</span>
+        <p className="mb-1 text-xs text-muted">
+          Dán hoặc soạn sẵn khung (vd 1 bảng). Ô làm bài của học viên sẽ có sẵn khung này, học viên chỉ cần
+          điền/sửa theo khung. Để trống thì học viên viết vào ô chữ thường như cũ.
+        </p>
+        <div className="rounded-lg border border-border bg-surface">
+          <RichTextEditor value={responseTemplate} onChange={onResponseTemplateChange} token={token} />
+        </div>
       </div>
       <div>
         <span className="mb-1 block text-xs font-medium text-muted">

@@ -1,5 +1,6 @@
 "use client";
 
+import { EssayAnswerView } from "@/components/exam/EssayRichAnswer";
 import { ChevronDown, Download, FileDown, X } from "lucide-react";
 import Link from "next/link";
 import { Fragment, useEffect, useState } from "react";
@@ -37,6 +38,21 @@ function essayText(response: string | null): string {
     // không phải JSON — coi như chuỗi thô, hiện nguyên văn bên dưới.
   }
   return response;
+}
+
+/** Bài Essay viết trong khung trả lời (Response template) có thêm "html" — xem lại đúng khung (bảng...). */
+function essayHtml(response: string | null): string | null {
+  if (!response) return null;
+  try {
+    const parsed: unknown = JSON.parse(response);
+    if (parsed && typeof parsed === "object" && "html" in parsed) {
+      const h = (parsed as { html: unknown }).html;
+      if (typeof h === "string" && h.trim()) return h;
+    }
+  } catch {
+    // không phải JSON — không có html.
+  }
+  return null;
 }
 
 /** Form chấm tay 1 câu Tự luận. API chấm tay (PATCH .../answers/{id}/grade) đã
@@ -323,13 +339,19 @@ function AttemptDetailModal({
                     <div className="ml-9 space-y-2 border-t border-border pt-2">
                       <div>
                         <p className="mb-1 text-xs font-semibold text-muted">Bài làm của học viên</p>
-                        <p className="whitespace-pre-wrap rounded-lg bg-bg p-2 text-sm">
-                          {essayText(a.response).trim() ? (
-                            essayText(a.response)
-                          ) : (
-                            <span className="text-faint">(để trống)</span>
-                          )}
-                        </p>
+                        {essayHtml(a.response) ? (
+                          <div className="rounded-lg bg-bg p-2 text-sm">
+                            <EssayAnswerView html={essayHtml(a.response)!} />
+                          </div>
+                        ) : (
+                          <p className="whitespace-pre-wrap rounded-lg bg-bg p-2 text-sm">
+                            {essayText(a.response).trim() ? (
+                              essayText(a.response)
+                            ) : (
+                              <span className="text-faint">(để trống)</span>
+                            )}
+                          </p>
+                        )}
                       </div>
                       <ManualGradeForm
                         token={token}
