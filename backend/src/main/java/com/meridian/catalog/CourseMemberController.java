@@ -1,5 +1,7 @@
 package com.meridian.catalog;
 
+import com.meridian.catalog.dto.CourseMemberDtos.BulkMembers;
+import com.meridian.catalog.dto.CourseMemberDtos.BulkResult;
 import com.meridian.catalog.dto.CourseMemberDtos.CourseMember;
 import com.meridian.catalog.dto.CourseMemberDtos.SetCourseRole;
 import com.meridian.security.CurrentUserProvider;
@@ -10,6 +12,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -31,6 +34,16 @@ public class CourseMemberController {
     @GetMapping
     public List<CourseMember> list(@PathVariable Long courseId) {
         return service.list(currentUser.require().id(), courseId);
+    }
+
+    @PostMapping("/bulk-role")
+    public BulkResult setRoleBulk(@PathVariable Long courseId, @Valid @RequestBody BulkMembers req) {
+        return service.setRoleBulk(currentUser.require().id(), courseId, req.userIds(), req.role());
+    }
+
+    @PostMapping("/bulk-remove")
+    public BulkResult removeBulk(@PathVariable Long courseId, @Valid @RequestBody BulkMembers req) {
+        return service.removeBulk(currentUser.require().id(), courseId, req.userIds());
     }
 
     @PutMapping("/{userId}/role")

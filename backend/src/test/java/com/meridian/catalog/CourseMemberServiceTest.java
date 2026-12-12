@@ -8,7 +8,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import com.meridian.catalog.dto.CourseMemberDtos.BulkResult;
 import com.meridian.catalog.dto.CourseMemberDtos.CourseMember;
+import com.meridian.classroom.SchoolClassMemberRepository;
 import com.meridian.common.ApiException;
 import com.meridian.rbac.Context;
 import com.meridian.rbac.ContextService;
@@ -38,6 +40,7 @@ class CourseMemberServiceTest {
     @Mock private RoleAssignmentRepository roleAssignmentRepository;
     @Mock private PermissionService permissionService;
     @Mock private ContextService contextService;
+    @Mock private SchoolClassMemberRepository classMemberRepository;
 
     private CourseMemberService service;
     private final UUID admin = UUID.randomUUID();
@@ -49,7 +52,7 @@ class CourseMemberServiceTest {
     @BeforeEach
     void setUp() {
         service = new CourseMemberService(courseRepository, enrollmentRepository, roleRepository,
-                roleAssignmentRepository, permissionService, contextService);
+                roleAssignmentRepository, permissionService, contextService, classMemberRepository);
         ctx = new Context();
         ctx.setId(341L);
         course = new Course();
@@ -92,8 +95,8 @@ class CourseMemberServiceTest {
         List<CourseMember> members = service.list(admin, 15L);
 
         assertThat(members).containsExactlyInAnyOrder(
-                new CourseMember(member, 31L, "teacher"),
-                new CourseMember(other, 32L, "student"));
+                new CourseMember(member, 31L, "teacher", List.of()),
+                new CourseMember(other, 32L, "student", List.of()));
         verify(permissionService).requireCapability(admin, "report:viewlive", 341L);
     }
 
@@ -161,5 +164,45 @@ class CourseMemberServiceTest {
         verify(permissionService).requireSystemCapability(admin, "enrollment:manage");
         verify(roleAssignmentRepository).deleteAll(courseRoles);
         verify(enrollmentRepository).delete(enrollment);
+    }
+
+    @Test
+    void listIncludesEachMembersClassNames() {
+        when(courseRepository.findById(15L)).thenReturn(Optional.of(course));
+        when(enrollmentRepository.findByCourseId(15L)).thenReturn(List.of(enrollment));
+        when(roleAssignmentRepository.findByContextIdWithRole(341L)).thenReturn(List.of());
+        when(classMemberRepository.findClassNamesByUserIds(List.of(member)))
+                .thenReturn(List.of(new Object[] {member, "Lớp 10A"}, new Object[] {member, "Lớp tối"}));
+
+        List<CourseMember> list = service.list(admin, 15L);
+
+        assertThat(list).singleElement().satisfies(m -> {
+            assertThat(m.courseRole()).isEqualTo("student");
+            assertThat(m.classNames()).containsExactly("Lớp 10A", "Lớp tối");
+        });
+    }
+
+    @Test
+    void removeBulkSkipsAccountsNoLongerEnrolled() {
+        UUID gone = UUID.randomUUID();
+        when(courseRepository.findById(15L)).thenReturn(Optional.of(course));
+        when(enrollmentRepository.findByUserIdAndCourseId(member, 15L)).thenReturn(Optional.of(enrollment));
+        when(enrollmentRepository.findByUserIdAndCourseId(gone, 15L)).thenReturn(Optional.empty());
+        when(roleAssignmentRepository.findByUserIdAndContextId(member, 341L)).thenReturn(List.of());
+
+        BulkResult r = service.removeBulk(admin, 15L, List.of(member, gone, member));
+
+        assertThat(r.done()).isEqualTo(1);
+        assertThat(r.skipped()).isEqualTo(1);
+        verify(enrollmentRepository).delete(enrollment);
+    }
+
+    @Test
+    void setRoleBulkNeedsRoleAssign() {
+        doThrow(ApiException.forbidden("x")).when(permissionService).requireSystemCapability(admin, "role:assign");
+
+        assertThatThrownBy(() -> service.setRoleBulk(admin, 15L, List.of(member), "teacher"))
+                .isInstanceOf(ApiException.class);
+        verify(roleAssignmentRepository, never()).save(any());
     }
 }
