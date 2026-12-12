@@ -66,6 +66,11 @@ export default function AdminCourseGradebookPage() {
   // Vai trò TRONG khóa của từng người (Học viên/Giáo viên) — tải riêng, ghép theo userId vào bảng.
   const [members, setMembers] = useState<Map<string, CourseMember>>(new Map());
   const [busyMember, setBusyMember] = useState<string | null>(null);
+  // Chọn nhiều dòng để đổi vai trò / xóa khỏi khóa hàng loạt; lọc theo lớp.
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [classFilter, setClassFilter] = useState("");
+  const [bulkRole, setBulkRole] = useState<"student" | "teacher">("student");
+  const [bulkBusy, setBulkBusy] = useState(false);
   const caps = useAuthStore((s) => s.systemCapabilities);
   const canRemove = caps.includes("enrollment:manage");
   const canAssignRole = caps.includes("role:assign");
@@ -114,7 +119,7 @@ export default function AdminCourseGradebookPage() {
     setBusyMember(userId);
     try {
       const m = await courseMembersApi.setRole(token, courseId, userId, role);
-      setMembers((prev) => new Map(prev).set(userId, m));
+      setMembers((prev) => new Map(prev).set(userId, { ...m, classNames: prev.get(userId)?.classNames ?? [] }));
       toast.success(`${name}: vai trò trong khóa là ${role === "teacher" ? "Giáo viên" : "Học viên"}.`);
     } catch (e) {
       toast.error(e instanceof ApiError ? e.message : "Không đổi được vai trò");
@@ -140,6 +145,47 @@ export default function AdminCourseGradebookPage() {
       toast.error(e instanceof ApiError ? e.message : "Không xóa được ghi danh");
     } finally {
       setBusyMember(null);
+    }
+  }
+
+  async function bulkChangeRole() {
+    const ids = [...selected];
+    const label = bulkRole === "teacher" ? "Giáo viên" : "Học viên";
+    if (!(await confirm(`Đặt vai trò trong khóa là ${label} cho ${ids.length} tài khoản đã chọn?`))) return;
+    setBulkBusy(true);
+    try {
+      const r = await courseMembersApi.setRoleBulk(token, courseId, ids, bulkRole);
+      toast.success(
+        `Đã đặt ${r.done} tài khoản là ${label}.` + (r.skipped ? ` Bỏ qua ${r.skipped} (không còn trong khóa).` : ""),
+      );
+      setSelected(new Set());
+      loadGradebook();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Không đổi được vai trò");
+    } finally {
+      setBulkBusy(false);
+    }
+  }
+
+  async function bulkRemove() {
+    const ids = [...selected];
+    if (
+      !(await confirm(
+        `Xóa ${ids.length} tài khoản đã chọn khỏi khóa này? Họ sẽ mất quyền vào học khóa và mất vai trò trong khóa. ` +
+          "Tài khoản và các bài đã làm vẫn được giữ.",
+      ))
+    )
+      return;
+    setBulkBusy(true);
+    try {
+      const r = await courseMembersApi.removeBulk(token, courseId, ids);
+      toast.success(`Đã xóa ${r.done} tài khoản khỏi khóa.` + (r.skipped ? ` Bỏ qua ${r.skipped}.` : ""));
+      setSelected(new Set());
+      loadGradebook();
+    } catch (e) {
+      toast.error(e instanceof ApiError ? e.message : "Không xóa được ghi danh");
+    } finally {
+      setBulkBusy(false);
     }
   }
 
@@ -174,23 +220,50 @@ export default function AdminCourseGradebookPage() {
       )
     : [];
 
+  const classesOf = (userId: string) => members.get(userId)?.classNames ?? [];
+  const allClassNames = [...new Set([...members.values()].flatMap((m) => m.classNames ?? []))].sort((a, b) =>
+    a.localeCompare(b, "vi"),
+  );
   const filteredEnrolled = data
-    ? data.students.filter((s) =>
-        `${s.userName} ${s.username} ${s.email ?? ""}`
-          .toLowerCase()
-          .includes(enrolledSearch.trim().toLowerCase()),
+    ? data.students.filter(
+        (s) =>
+          `${s.userName} ${s.username} ${s.email ?? ""}`
+            .toLowerCase()
+            .includes(enrolledSearch.trim().toLowerCase()) &&
+          (classFilter === "" ||
+            (classFilter === "__none__" ? classesOf(s.userId).length === 0 : classesOf(s.userId).includes(classFilter))),
       )
     : [];
+  const canBulk = canRemove || canAssignRole;
+  const enrolledColSpan = 7 + (canRemove ? 1 : 0) + (canBulk ? 1 : 0);
+  const allFilteredSelected = filteredEnrolled.length > 0 && filteredEnrolled.every((s) => selected.has(s.userId));
+  function toggleAllFiltered() {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (allFilteredSelected) filteredEnrolled.forEach((s) => next.delete(s.userId));
+      else filteredEnrolled.forEach((s) => next.add(s.userId));
+      return next;
+    });
+  }
+  function toggleOne(userId: string) {
+    setSelected((prev) => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
+  }
 
   function exportEnrolled() {
     if (!data) return;
     downloadCsvTable(
       `hoc-vien-${slug(data.courseTitle)}.csv`,
-      ["Họ tên", "Tên đăng nhập", "Email", "Ngày ghi danh", "Số đề đã làm", "Tổng số đề", "Hoạt động gần nhất", "Vai trò trong khóa"],
+      ["Họ tên", "Tên đăng nhập", "Email", "Lớp", "Ngày ghi danh", "Số đề đã làm", "Tổng số đề", "Hoạt động gần nhất", "Vai trò trong khóa"],
       filteredEnrolled.map((s) => [
         s.userName,
         s.username,
         s.email,
+        classesOf(s.userId).join(", "),
         fmtDay(s.enrolledAt),
         s.quizzesAttempted,
         s.totalQuizzes,
@@ -272,18 +345,35 @@ export default function AdminCourseGradebookPage() {
                   onChanged={loadGradebook}
                 />
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <div className="relative w-full max-w-sm">
-                    <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
-                    <input
-                      value={enrolledSearch}
-                      onChange={(e) => setEnrolledSearch(e.target.value)}
-                      placeholder="Tìm theo tên, tên đăng nhập hoặc email…"
-                      className="input w-full pl-9 text-sm"
-                    />
+                  <div className="flex w-full flex-wrap items-center gap-2 sm:w-auto">
+                    <div className="relative w-full max-w-sm">
+                      <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-faint" />
+                      <input
+                        value={enrolledSearch}
+                        onChange={(e) => setEnrolledSearch(e.target.value)}
+                        placeholder="Tìm theo tên, tên đăng nhập hoặc email…"
+                        className="input w-full pl-9 text-sm"
+                      />
+                    </div>
+                    <select
+                      data-testid="course-enrolled-class-filter"
+                      value={classFilter}
+                      onChange={(e) => setClassFilter(e.target.value)}
+                      className="input w-auto text-sm"
+                      aria-label="Lọc theo lớp"
+                    >
+                      <option value="">Tất cả lớp</option>
+                      {allClassNames.map((c) => (
+                        <option key={c} value={c}>
+                          {c}
+                        </option>
+                      ))}
+                      <option value="__none__">Chưa thuộc lớp nào</option>
+                    </select>
                   </div>
                   <div className="flex items-center gap-3">
                     <span className="text-sm text-muted">
-                      {enrolledSearch.trim()
+                      {enrolledSearch.trim() || classFilter
                         ? `${filteredEnrolled.length}/${data.students.length} học viên`
                         : `${data.students.length} học viên đăng ký`}
                     </span>
@@ -297,6 +387,54 @@ export default function AdminCourseGradebookPage() {
                     </button>
                   </div>
                 </div>
+                {canBulk && selected.size > 0 && (
+                  <div
+                    data-testid="course-enrolled-bulk-bar"
+                    className="flex flex-wrap items-center gap-3 rounded-lg border border-primary bg-primary-soft px-4 py-2.5 text-sm"
+                  >
+                    <span className="font-semibold">Đã chọn {selected.size} tài khoản</span>
+                    {canAssignRole && (
+                      <span className="flex items-center gap-2">
+                        <select
+                          value={bulkRole}
+                          onChange={(e) => setBulkRole(e.target.value as "student" | "teacher")}
+                          className="input w-auto min-w-[7.5rem] py-1 text-sm"
+                          aria-label="Vai trò trong khóa cho các tài khoản đã chọn"
+                        >
+                          <option value="student">Học viên</option>
+                          <option value="teacher">Giáo viên</option>
+                        </select>
+                        <button
+                          type="button"
+                          data-testid="course-bulk-set-role"
+                          onClick={bulkChangeRole}
+                          disabled={bulkBusy}
+                          className="whitespace-nowrap rounded-lg bg-primary-fill px-3 py-1.5 font-semibold text-white disabled:opacity-50"
+                        >
+                          Đổi vai trò
+                        </button>
+                      </span>
+                    )}
+                    {canRemove && (
+                      <button
+                        type="button"
+                        data-testid="course-bulk-remove"
+                        onClick={bulkRemove}
+                        disabled={bulkBusy}
+                        className="flex items-center gap-1 whitespace-nowrap rounded-lg border border-border bg-surface px-3 py-1.5 font-semibold text-red hover:bg-soft disabled:opacity-50"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Xóa khỏi khóa
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelected(new Set())}
+                      className="ml-auto whitespace-nowrap font-semibold text-muted hover:text-text"
+                    >
+                      Bỏ chọn
+                    </button>
+                  </div>
+                )}
                 <div
                   data-testid="course-enrolled-students-table"
                   className="overflow-x-auto rounded-lg border border-border bg-surface"
@@ -304,8 +442,22 @@ export default function AdminCourseGradebookPage() {
                   <table className="w-full text-sm">
                     <thead>
                       <tr className="border-b border-border bg-bg text-left text-xs uppercase tracking-wide text-muted">
+                        {canBulk && (
+                          <th className="w-10 px-4 py-3">
+                            <input
+                              type="checkbox"
+                              data-testid="course-select-all"
+                              checked={allFilteredSelected}
+                              onChange={toggleAllFiltered}
+                              disabled={filteredEnrolled.length === 0}
+                              aria-label="Chọn tất cả học viên đang hiển thị"
+                              className="h-4 w-4"
+                            />
+                          </th>
+                        )}
                         <th className="px-4 py-3 font-semibold">Học viên</th>
                         <th className="px-4 py-3 font-semibold">Email</th>
+                        <th className="px-4 py-3 font-semibold">Lớp</th>
                         <th className="px-4 py-3 font-semibold">Ngày ghi danh</th>
                         <th className="px-4 py-3 font-semibold">Đã làm / Tổng đề</th>
                         <th className="px-4 py-3 font-semibold">Hoạt động gần nhất</th>
@@ -316,7 +468,7 @@ export default function AdminCourseGradebookPage() {
                     <tbody>
                       {filteredEnrolled.length === 0 ? (
                         <tr>
-                          <td colSpan={canRemove ? 7 : 6} className="px-4 py-6 text-center text-muted">
+                          <td colSpan={enrolledColSpan} className="px-4 py-6 text-center text-muted">
                             {data.students.length === 0 ? (
                               <>
                                 Chưa có học viên ghi danh khóa này. Ghi danh học viên tại{" "}
@@ -332,7 +484,24 @@ export default function AdminCourseGradebookPage() {
                         </tr>
                       ) : (
                         filteredEnrolled.map((s) => (
-                          <tr key={s.userId} className="border-b border-border last:border-0 hover:bg-soft">
+                          <tr
+                            key={s.userId}
+                            className={`border-b border-border last:border-0 hover:bg-soft ${
+                              selected.has(s.userId) ? "bg-primary-soft" : ""
+                            }`}
+                          >
+                            {canBulk && (
+                              <td className="px-4 py-3">
+                                <input
+                                  type="checkbox"
+                                  data-testid={`course-select-${s.username}`}
+                                  checked={selected.has(s.userId)}
+                                  onChange={() => toggleOne(s.userId)}
+                                  aria-label={`Chọn ${s.userName}`}
+                                  className="h-4 w-4"
+                                />
+                              </td>
+                            )}
                             <td className="px-4 py-3">
                               <Link
                                 href={`/admin/students/${s.username}`}
@@ -343,6 +512,22 @@ export default function AdminCourseGradebookPage() {
                               <p className="text-xs text-muted">@{s.username}</p>
                             </td>
                             <td className="px-4 py-3 text-muted">{s.email ?? "—"}</td>
+                            <td data-testid={`course-classes-${s.username}`} className="px-4 py-3">
+                              {classesOf(s.userId).length === 0 ? (
+                                <span className="text-faint">—</span>
+                              ) : (
+                                <span className="flex flex-wrap gap-1">
+                                  {classesOf(s.userId).map((c) => (
+                                    <span
+                                      key={c}
+                                      className="whitespace-nowrap rounded-full bg-soft px-2 py-0.5 text-xs font-semibold"
+                                    >
+                                      {c}
+                                    </span>
+                                  ))}
+                                </span>
+                              )}
+                            </td>
                             <td className="px-4 py-3 text-muted">{fmtDay(s.enrolledAt)}</td>
                             <td className="px-4 py-3 font-mono">
                               {s.quizzesAttempted}/{s.totalQuizzes}

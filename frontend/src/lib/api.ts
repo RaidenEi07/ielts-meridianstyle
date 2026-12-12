@@ -19,6 +19,7 @@ import type {
   CourseDetail,
   CourseGradebook,
   CourseMember,
+  CourseMemberBulkResult,
   AddMembersResult,
   BulkEnrollResult,
   BulkStatusResult,
@@ -934,6 +935,20 @@ export const courseMembersApi = {
 
   remove: (token: string, courseId: number, userId: string) =>
     apiFetch<void>(`/api/courses/${courseId}/members/${userId}`, { method: "DELETE", token }),
+
+  setRoleBulk: (token: string, courseId: number, userIds: string[], role: "student" | "teacher") =>
+    apiFetch<CourseMemberBulkResult>(`/api/courses/${courseId}/members/bulk-role`, {
+      method: "POST",
+      body: { userIds, role },
+      token,
+    }),
+
+  removeBulk: (token: string, courseId: number, userIds: string[]) =>
+    apiFetch<CourseMemberBulkResult>(`/api/courses/${courseId}/members/bulk-remove`, {
+      method: "POST",
+      body: { userIds },
+      token,
+    }),
 };
 
 export const reportApi = {

@@ -610,6 +610,13 @@ export interface CourseMember {
   userId: string;
   enrollmentId: number;
   courseRole: "student" | "teacher";
+  /** Tên các lớp (Quản lý lớp) mà tài khoản này đang thuộc, xếp theo tên. */
+  classNames: string[];
+}
+
+export interface CourseMemberBulkResult {
+  done: number;
+  skipped: number;
 }
 
 export interface CourseGradebookStudentRow {
