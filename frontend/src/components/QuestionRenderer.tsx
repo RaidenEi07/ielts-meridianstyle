@@ -385,7 +385,7 @@ export function QuestionRenderer({
       return (
         <div
           data-testid={`inline-essay-${question.quizQuestionId}`}
-          className="flex h-64 min-h-40 resize-y flex-col overflow-hidden border border-border bg-surface"
+          className="flex h-[28rem] min-h-40 resize-y flex-col overflow-hidden border border-border bg-surface"
         >
           <EssayRichAnswer
             html={(answer?.html as string | undefined) || template}
