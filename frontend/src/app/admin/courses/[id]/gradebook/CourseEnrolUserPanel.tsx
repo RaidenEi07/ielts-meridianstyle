@@ -94,7 +94,7 @@ export function CourseEnrolUserPanel({
           <select
             value={role}
             onChange={(e) => setRole(e.target.value as "student" | "teacher")}
-            className="input text-sm"
+            className="input w-auto text-sm"
             aria-label="Vai trò trong khóa khi ghi danh"
           >
             <option value="student">Vai trò: Học viên</option>

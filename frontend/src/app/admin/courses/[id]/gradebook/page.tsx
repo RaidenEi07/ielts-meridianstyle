@@ -357,7 +357,7 @@ export default function AdminCourseGradebookPage() {
                                   onChange={(e) =>
                                     changeRole(s.userId, s.userName, e.target.value as "student" | "teacher")
                                   }
-                                  className="input py-1 text-sm"
+                                  className="input w-auto min-w-[7.5rem] py-1 text-sm"
                                   aria-label={`Vai trò của ${s.userName} trong khóa`}
                                 >
                                   <option value="student">Học viên</option>
@@ -376,7 +376,7 @@ export default function AdminCourseGradebookPage() {
                                   data-testid={`course-remove-${s.username}`}
                                   onClick={() => removeMember(s.userId, s.userName)}
                                   disabled={busyMember === s.userId}
-                                  className="flex items-center gap-1 text-sm font-semibold text-red hover:underline disabled:opacity-50"
+                                  className="flex items-center gap-1 whitespace-nowrap text-sm font-semibold text-red hover:underline disabled:opacity-50"
                                 >
                                   <Trash2 className="h-3.5 w-3.5" /> Xóa khỏi khóa
                                 </button>
