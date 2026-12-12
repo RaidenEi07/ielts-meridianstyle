@@ -58,6 +58,12 @@ export default function AdminStudentDetailPage() {
   const [gradebook, setGradebook] = useState<GradebookRow[] | null>(null);
   const [wrongTypes, setWrongTypes] = useState<TypeBreakdown[]>([]);
   const [error, setError] = useState<string | null>(null);
+  // Khóa đã xuất bản để ghi danh tài khoản này (trước đây trang chỉ có "Hủy ghi danh", không có đường ghi danh;
+  // admin dùng nhầm mục "Quyền theo khóa học" tưởng là ghi danh — xem CourseGrantsSection).
+  const [publishedCourses, setPublishedCourses] = useState<CourseSummary[]>([]);
+  const [enrolCourseId, setEnrolCourseId] = useState("");
+  const [enrolling, setEnrolling] = useState(false);
+  const canEnrol = useAuthStore((s) => s.systemCapabilities.includes("enrollment:manage"));
   const confirm = useConfirm();
   const toast = useToast();
 
@@ -95,15 +101,43 @@ export default function AdminStudentDetailPage() {
       .catch(() => setWrongTypes([]));
   }
 
-  useEffect(() => {
+  function reloadEnrollments() {
     if (!user) return;
     enrollmentApi
       .forStudentAsAdmin(token, user.id)
       .then(setEnrollments)
       .catch((e) => setError(e instanceof ApiError ? e.message : "Không tải được danh sách ghi danh"));
+  }
+
+  useEffect(() => {
+    if (!user) return;
+    reloadEnrollments();
     reloadGradebook();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user, token]);
+
+  useEffect(() => {
+    if (!allowed || !token || !canEnrol) return;
+    catalogAdminApi
+      .courses(token)
+      .then((list) => setPublishedCourses(list.filter((c) => c.status === "PUBLISHED")))
+      .catch(() => {});
+  }, [allowed, token, canEnrol]);
+
+  async function handleEnroll(courseId: number) {
+    if (!user) return;
+    setEnrolling(true);
+    try {
+      const r = await enrollmentApi.bulkEnroll(token, [user.id], courseId);
+      toast.success(r.enrolled > 0 ? "Đã ghi danh vào khóa học." : "Tài khoản đã ghi danh khóa này từ trước.");
+      setEnrolCourseId("");
+      reloadEnrollments();
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : "Ghi danh thất bại");
+    } finally {
+      setEnrolling(false);
+    }
+  }
 
   async function handleUnenroll(enrollmentId: number, courseTitle: string) {
     if (!(await confirm(`Hủy ghi danh khỏi "${courseTitle}"? Tiến độ và điểm số của khóa này sẽ không còn hiển thị.`))) {
@@ -170,12 +204,38 @@ export default function AdminStudentDetailPage() {
           </div>
         )}
 
-        {user && <CourseGrantsSection token={token} userId={user.id} />}
-
-        <section>
-          <h2 className="mb-3 text-lg font-semibold">
-            Khóa học đã ghi danh ({enrollments?.length ?? 0})
-          </h2>
+        <section data-testid="user-enrolments">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Khóa học đã ghi danh ({enrollments?.length ?? 0})</h2>
+            {canEnrol && user && (
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={enrolCourseId}
+                  onChange={(e) => setEnrolCourseId(e.target.value)}
+                  className="input w-auto text-sm"
+                  aria-label="Chọn khóa học để ghi danh"
+                >
+                  <option value="">— Chọn khóa học —</option>
+                  {publishedCourses
+                    .filter((c) => !(enrollments ?? []).some((e) => e.courseId === c.id))
+                    .map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.title}
+                      </option>
+                    ))}
+                </select>
+                <button
+                  type="button"
+                  data-testid="user-enrol-button"
+                  onClick={() => handleEnroll(Number(enrolCourseId))}
+                  disabled={!enrolCourseId || enrolling}
+                  className="rounded-lg bg-primary-fill px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50"
+                >
+                  {enrolling ? "Đang ghi danh…" : "Ghi danh vào khóa"}
+                </button>
+              </div>
+            )}
+          </div>
           <div className="overflow-hidden rounded-card border border-border bg-surface">
             <table className="w-full text-left text-sm">
               <thead className="bg-soft text-muted">
@@ -235,6 +295,15 @@ export default function AdminStudentDetailPage() {
           </div>
         </section>
 
+        {user && (
+          <CourseGrantsSection
+            token={token}
+            userId={user.id}
+            enrolledCourseIds={new Set((enrollments ?? []).map((e) => e.courseId))}
+            onEnroll={canEnrol ? handleEnroll : undefined}
+          />
+        )}
+
         <section>
           <h2 className="mb-3 text-lg font-semibold">Lượt làm bài & điểm số</h2>
           {gradebook === null ? (
@@ -261,7 +330,18 @@ export default function AdminStudentDetailPage() {
  * có): mỗi tài khoản có thể có quyền khác nhau, khác nhau theo từng khóa học
  * họ được gán, độc lập với role gán ở /admin/users (xem user_capability_
  * grants, V47). */
-function CourseGrantsSection({ token, userId }: { token: string; userId: string }) {
+function CourseGrantsSection({
+  token,
+  userId,
+  enrolledCourseIds,
+  onEnroll,
+}: {
+  token: string;
+  userId: string;
+  /** Khóa tài khoản này đã ghi danh — để cảnh báo khóa có quyền lẻ nhưng CHƯA ghi danh. */
+  enrolledCourseIds: Set<number>;
+  onEnroll?: (courseId: number) => void;
+}) {
   const [grants, setGrants] = useState<UserCourseGrant[] | null>(null);
   const [capabilities, setCapabilities] = useState<Capability[]>([]);
   const [courses, setCourses] = useState<CourseSummary[]>([]);
@@ -346,7 +426,11 @@ function CourseGrantsSection({ token, userId }: { token: string; userId: string 
       </div>
       <p className="mb-3 text-xs text-muted">
         Quyền lẻ riêng cho tài khoản này, chỉ có hiệu lực ở đúng khóa học đã chọn — cộng thêm vào
-        (không thay thế) role hệ thống nếu tài khoản này đang có.
+        (không thay thế) role hệ thống nếu tài khoản này đang có.{" "}
+        <strong className="text-text">
+          Đây không phải ghi danh: muốn cho học viên vào học khóa, dùng nút &quot;Ghi danh vào khóa&quot; ở mục
+          Khóa học đã ghi danh phía trên.
+        </strong>
       </p>
 
       {grants === null ? (
@@ -380,6 +464,24 @@ function CourseGrantsSection({ token, userId }: { token: string; userId: string 
                         .map((name) => capabilities.find((c) => c.name === name)?.description ?? name)
                         .join(" · ")}
                     </p>
+                    {!enrolledCourseIds.has(g.courseId) && (
+                      <p
+                        data-testid={`grant-not-enrolled-${g.courseId}`}
+                        className="mt-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-red"
+                      >
+                        Chưa ghi danh khóa này — tài khoản chưa vào học được và không hiện trong danh sách học
+                        viên của khóa.
+                        {onEnroll && (
+                          <button
+                            type="button"
+                            onClick={() => onEnroll(g.courseId)}
+                            className="rounded-lg border border-border px-2 py-0.5 text-accent hover:bg-soft"
+                          >
+                            Ghi danh vào khóa này
+                          </button>
+                        )}
+                      </p>
+                    )}
                   </div>
                   <div className="flex shrink-0 gap-3">
                     <button
