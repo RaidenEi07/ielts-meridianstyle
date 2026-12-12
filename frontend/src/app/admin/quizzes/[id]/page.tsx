@@ -1262,7 +1262,7 @@ function QuestionsPanel({
                               <input
                                 type="number"
                                 min={0}
-                                step="0.5"
+                                step={1}
                                 defaultValue={q.mark}
                                 key={`${q.quizQuestionId}-${q.mark}`}
                                 onChange={(e) => {
@@ -1496,7 +1496,7 @@ function QuestionsPanel({
               <input
                 type="number"
                 min="0"
-                step="0.5"
+                step={1}
                 value={mark}
                 onChange={(e) => setMark(e.target.value)}
                 placeholder="Mặc định"

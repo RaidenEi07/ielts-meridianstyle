@@ -438,7 +438,8 @@ export function QuestionForm({
               </span>
               <input
                 type="number"
-                step="0.1"
+                min={0}
+                step={1}
                 value={defaultMark}
                 onChange={(e) => setDefaultMark(e.target.value)}
                 className="input"
