@@ -44,8 +44,11 @@ public class QuizPlayerController {
 
     @GetMapping("/api/courses/{courseId}/quizzes")
     public List<QuizDto> courseQuizzes(@PathVariable Long courseId) {
-        accessGuard.requireCourseAccess(currentUser.require().id(), courseId);
-        return quizService.listPublishedByCourse(courseId);
+        UUID uid = currentUser.require().id();
+        accessGuard.requireCourseAccess(uid, courseId);
+        // Người sửa được khóa xem trang học viên ("Xem như học viên") thấy cả quiz nháp + buổi đang ẩn — không thì
+        // khóa đang soạn (mọi quiz còn DRAFT) hiện toàn buổi trống, không xem trước được gì.
+        return quizService.listForCourse(courseId, accessGuard.canManage(uid, courseId));
     }
 
     @PostMapping("/api/quizzes/{quizId}/attempts")

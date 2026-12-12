@@ -234,7 +234,18 @@ export default function VaoHocLessonPage() {
                 key={q.id}
                 className="flex items-center justify-between rounded-lg border border-border bg-surface p-4"
               >
-                <span className="font-medium">{q.title}</span>
+                <span className="font-medium">
+                  {q.title}
+                  {q.status === "DRAFT" && (
+                    <span
+                      data-testid={`quiz-draft-badge-${q.id}`}
+                      className="ml-2 rounded-full bg-soft px-2 py-0.5 text-[10px] font-bold text-muted"
+                      title="Chỉ người soạn khóa thấy — học viên chưa thấy đề này"
+                    >
+                      Bản nháp
+                    </span>
+                  )}
+                </span>
                 <button
                   type="button"
                   onClick={() => startQuiz(q.id)}

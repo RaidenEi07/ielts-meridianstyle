@@ -312,10 +312,17 @@ public class QuizService {
 
     @Transactional(readOnly = true)
     public List<QuizDto> listPublishedByCourse(Long courseId) {
+        return listForCourse(courseId, false);
+    }
+
+    /** includeDrafts: người phụ trách khóa xem trước — thêm quiz DRAFT và quiz trong buổi đang ẩn (không có ARCHIVED). */
+    @Transactional(readOnly = true)
+    public List<QuizDto> listForCourse(Long courseId, boolean includeDrafts) {
         return sectionRepository.findByCourseIdOrderBySortOrderAscIdAsc(courseId).stream()
-                .filter(s -> !s.isHidden())
+                .filter(s -> includeDrafts || !s.isHidden())
                 .flatMap(s -> quizRepository.findBySectionIdOrderBySortOrderAscIdAsc(s.getId()).stream())
-                .filter(q -> q.getStatus() == QuizStatus.PUBLISHED)
+                .filter(q -> q.getStatus() == QuizStatus.PUBLISHED
+                        || (includeDrafts && q.getStatus() == QuizStatus.DRAFT))
                 .map(this::toDto)
                 .toList();
     }

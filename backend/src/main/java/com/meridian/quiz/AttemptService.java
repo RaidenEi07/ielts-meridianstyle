@@ -94,7 +94,10 @@ public class AttemptService {
     @Transactional
     public AttemptPlayer startAttempt(UUID uid, Long quizId) {
         Quiz quiz = requireQuiz(quizId);
-        if (quiz.getStatus() != QuizStatus.PUBLISHED) {
+        // Quiz nháp: chỉ người sửa được khóa làm thử (xem trước như học viên), học viên thật vẫn bị chặn.
+        boolean draftPreview = quiz.getStatus() == QuizStatus.DRAFT
+                && permissionService.hasCapability(uid, "course:manage", ctxId(quiz.getContext()));
+        if (quiz.getStatus() != QuizStatus.PUBLISHED && !draftPreview) {
             throw ApiException.badRequest("Quiz chưa được xuất bản");
         }
         permissionService.requireCapability(uid, "quiz:attempt", ctxId(quiz.getContext()));
