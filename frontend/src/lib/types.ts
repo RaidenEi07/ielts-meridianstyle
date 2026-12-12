@@ -614,6 +614,30 @@ export interface CourseMember {
   classNames: string[];
 }
 
+/** Một câu Essay có khung trả lời trong tệp .mbz + kết quả khớp với câu trên web. */
+export interface EssayTemplateImportItem {
+  moodleSection: string;
+  moodleQuiz: string;
+  moodleQuestionName: string;
+  questionId: number | null;
+  quizTitle: string | null;
+  status: "UPDATE" | "SAME" | "UNSURE" | "NO_MATCH";
+  note: string | null;
+  templatePreview: string;
+}
+
+export interface EssayTemplateImportResult {
+  planId: string;
+  applied: boolean;
+  moodleEssays: number;
+  withTemplate: number;
+  toUpdate: number;
+  same: number;
+  unsure: number;
+  noMatch: number;
+  items: EssayTemplateImportItem[];
+}
+
 export interface CourseMemberBulkResult {
   done: number;
   skipped: number;

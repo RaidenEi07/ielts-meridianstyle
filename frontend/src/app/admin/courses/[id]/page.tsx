@@ -38,6 +38,7 @@ import { useAuthStore } from "@/store/auth";
 import { useConfirm } from "@/store/confirm";
 import { useEditModeStore } from "@/store/editMode";
 import { useToast } from "@/store/toast";
+import { EssayTemplateImportPanel } from "./EssayTemplateImportPanel";
 
 const STATUS_META: Record<string, { label: string; cls: string }> = {
   DRAFT: { label: "Bản nháp", cls: "bg-soft text-muted" },
@@ -197,6 +198,7 @@ export default function AdminCourseDetailPage() {
                 quizRefreshTick={quizRefreshTick}
                 onChanged={refresh}
               />
+              <EssayTemplateImportPanel courseId={course.id} token={token} />
             </>
           )}
         </main>

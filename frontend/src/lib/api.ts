@@ -20,6 +20,7 @@ import type {
   CourseGradebook,
   CourseMember,
   CourseMemberBulkResult,
+  EssayTemplateImportResult,
   AddMembersResult,
   BulkEnrollResult,
   BulkStatusResult,
@@ -820,6 +821,49 @@ async function importBundleZip(
     throw new ApiError(res.status, message, data?.details);
   }
   return data as ImportSummary;
+}
+
+/** Nhập khung trả lời Essay từ .mbz: xem trước (tải tệp lên) → áp dụng theo planId (không tải lại tệp). */
+export const essayTemplateImportApi = {
+  preview: (token: string, courseId: number, file: File) => essayTemplatePreview(token, courseId, file),
+
+  apply: (token: string, courseId: number, planId: string) =>
+    apiFetch<EssayTemplateImportResult>(`/api/admin/courses/${courseId}/essay-templates/apply`, {
+      method: "POST",
+      body: { planId },
+      token,
+    }),
+};
+
+async function essayTemplatePreview(
+  token: string,
+  courseId: number,
+  file: File,
+  _retried = false,
+): Promise<EssayTemplateImportResult> {
+  const form = new FormData();
+  form.append("file", file);
+  let res: Response;
+  try {
+    res = await fetch(`${API_BASE_URL}/api/admin/courses/${courseId}/essay-templates/mbz-preview`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${bearerToken(token)}` },
+      body: form,
+    });
+  } catch {
+    throw new ApiError(0, "Không thể kết nối tới máy chủ. Backend đã chạy chưa?");
+  }
+  if (res.status === 401 && !_retried && tokenRefresher) {
+    const fresh = await tokenRefresher();
+    if (fresh) return essayTemplatePreview(fresh, courseId, file, true);
+  }
+  const data = await res.json().catch(() => null);
+  if (!res.ok) {
+    const message =
+      (data && typeof data.message === "string" && data.message) || `Đọc tệp .mbz thất bại (${res.status})`;
+    throw new ApiError(res.status, message, data?.details);
+  }
+  return data as EssayTemplateImportResult;
 }
 
 // ---- Quiz player ----
