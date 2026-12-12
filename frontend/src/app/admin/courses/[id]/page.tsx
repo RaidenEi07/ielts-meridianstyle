@@ -1312,7 +1312,7 @@ function SectionCard({
                       <span className="text-xs text-muted">{q.questionCount} câu</span>
                       <Link
                         href={`/admin/quizzes/${q.id}`}
-                        className="text-xs font-semibold text-accent"
+                        className="btn-edit"
                       >
                         Quản lý →
                       </Link>
