@@ -1,8 +1,10 @@
 package com.meridian.gradebook;
 
 import com.meridian.gradebook.dto.AnswerGradingDto;
+import com.meridian.gradebook.dto.AttemptAnswersDto;
 import com.meridian.gradebook.dto.GradeAnswerRequest;
 import com.meridian.gradebook.dto.GradeHistoryDto;
+import com.meridian.gradebook.dto.ReportDtos.CourseAttemptRow;
 import com.meridian.gradebook.dto.ReportDtos.CourseGradebook;
 import com.meridian.gradebook.dto.ReportDtos.GradebookRow;
 import com.meridian.gradebook.dto.ReportDtos.QuizReport;
@@ -16,6 +18,7 @@ import java.util.List;
 import java.util.UUID;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
+import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -57,6 +60,12 @@ public class ReportController {
         return reportService.courseGradebook(uid(), courseId);
     }
 
+    /** Mọi lượt làm bài của mọi tài khoản trên các đề của khóa (không chỉ lượt điểm cao nhất). */
+    @GetMapping("/courses/{courseId}/attempts")
+    public List<CourseAttemptRow> courseAttempts(@PathVariable Long courseId) {
+        return reportService.courseAttempts(uid(), courseId);
+    }
+
     @GetMapping("/courses/{courseId}/sections/{sectionId}/gradebook")
     public SectionGradebook sectionGradebook(@PathVariable Long courseId, @PathVariable Long sectionId) {
         return reportService.sectionGradebook(uid(), courseId, sectionId);
@@ -76,6 +85,15 @@ public class ReportController {
     @GetMapping("/attempts/{attemptId}/answers")
     public List<AnswerGradingDto> answers(@PathVariable Long attemptId) {
         return gradingAdminService.answersForGrading(uid(), attemptId);
+    }
+
+    /** Đề + bài làm của nhiều lượt cùng lúc (xuất CSV kèm bài làm). Body: {"attemptIds": [...]}, tối đa 300. */
+    @PostMapping("/attempts/answers-bulk")
+    public List<AttemptAnswersDto> answersBulk(@RequestBody BulkAttemptsRequest req) {
+        return gradingAdminService.answersForGradingBulk(uid(), req == null ? null : req.attemptIds());
+    }
+
+    public record BulkAttemptsRequest(List<Long> attemptIds) {
     }
 
     @PatchMapping("/attempts/{attemptId}/answers/{answerId}/grade")

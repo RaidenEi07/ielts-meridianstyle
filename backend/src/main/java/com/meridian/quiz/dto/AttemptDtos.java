@@ -136,7 +136,9 @@ public final class AttemptDtos {
             java.util.Map<String, Boolean> clozeSubCorrect,
             /** Kéo-thả vào câu (DRAG_DROP_TEXT): nhãn ô trống -> ô đó đặt đúng hay sai — để tô màu từng ô lúc xem lại
              * (vd từng ô tiêu đề Matching Headings trong bài đọc). Rỗng với mọi dạng câu hỏi khác. */
-            java.util.Map<String, Boolean> dragSlotCorrect) {
+            java.util.Map<String, Boolean> dragSlotCorrect,
+            /** Nhận xét của giáo viên cho câu này (chấm tay / sửa điểm), null nếu chưa có. */
+            String feedback) {
     }
 
     public record AttemptResult(

@@ -1,6 +1,9 @@
 "use client";
 
 import { stripInlineTextColors } from "@/lib/sanitizeHtml";
+import type { GradedItem } from "@/lib/types";
+import { TeacherFeedback } from "./QuestionCards";
+import { round2 } from "./grouping";
 import { EssayRichAnswer, isBlankHtml } from "./EssayRichAnswer";
 import { ResizableSplit } from "./ResizableSplit";
 
@@ -26,6 +29,7 @@ export function WritingLayout({
   html,
   onRichChange,
   readOnly = false,
+  review,
 }: {
   taskNumber: number;
   /** Đề bài (HTML). */
@@ -42,6 +46,8 @@ export function WritingLayout({
   html?: string | null;
   onRichChange?: (text: string, html: string) => void;
   readOnly?: boolean;
+  /** Kết quả chấm câu này khi xem lại (điểm + nhận xét của giáo viên). */
+  review?: GradedItem;
 }) {
   // Bài đã có html thì luôn mở lại dạng có định dạng (kể cả khi khung bị gỡ sau đó).
   const rich = Boolean(html) || !isBlankHtml(responseTemplate);
@@ -80,6 +86,19 @@ export function WritingLayout({
             }}
             dangerouslySetInnerHTML={{ __html: stripInlineTextColors(stem) }}
           />
+          {review && (
+            <div data-testid="writing-review" className="mt-5 space-y-2 rounded-lg bg-accent-soft p-3 text-sm">
+              <p className="font-semibold">
+                Điểm:{" "}
+                {review.awardedMark != null ? (
+                  `${round2(review.awardedMark)}/${round2(review.mark)}`
+                ) : (
+                  <span className="font-normal italic text-muted">giáo viên chưa chấm</span>
+                )}
+              </p>
+              {review.feedback && <TeacherFeedback text={review.feedback} />}
+            </div>
+          )}
         </div>
       }
       right={

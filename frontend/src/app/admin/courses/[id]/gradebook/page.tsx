@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import { ArrowLeft, Download, FileText, Layers, Search, Trash2, UserCheck, Users } from "lucide-react";
+import { ArrowLeft, Download, FileText, History, Layers, Search, Trash2, UserCheck, Users } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PageHeader } from "@/components/PageHeader";
 import { ApiError, authApi, courseMembersApi, reportApi } from "@/lib/api";
@@ -11,10 +11,11 @@ import type { CourseGradebook, CourseMember, SectionGradebook } from "@/lib/type
 import { useAuthStore } from "@/store/auth";
 import { useConfirm } from "@/store/confirm";
 import { useToast } from "@/store/toast";
+import { CourseAttemptsPanel } from "./CourseAttemptsPanel";
 import { CourseClassesPanel } from "./CourseClassesPanel";
 import { CourseEnrolUserPanel } from "./CourseEnrolUserPanel";
 
-type Tab = "enrolled" | "students" | "sections" | "quizzes";
+type Tab = "enrolled" | "students" | "sections" | "quizzes" | "attempts";
 
 function fmtDate(iso: string | null): string {
   if (!iso) return "—";
@@ -47,7 +48,16 @@ const TABS: { id: Tab; label: string; icon: typeof Users }[] = [
   { id: "students", label: "Điểm theo học viên", icon: UserCheck },
   { id: "sections", label: "Điểm theo section", icon: Layers },
   { id: "quizzes", label: "Điểm theo đề thi", icon: FileText },
+  { id: "attempts", label: "Tất cả lượt làm", icon: History },
 ];
+
+/** Ngày/giờ gọn: "14/12/2026 09:05". */
+function fmtShort(iso: string | null): string {
+  if (!iso) return "—";
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 
 export default function AdminCourseGradebookPage() {
   const params = useParams<{ id: string }>();
@@ -61,6 +71,8 @@ export default function AdminCourseGradebookPage() {
   const [data, setData] = useState<CourseGradebook | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [tab, setTab] = useState<Tab>("enrolled");
+  // Bấm số lượt trong 1 ô điểm (bảng theo section) → mở tab "Tất cả lượt làm" lọc sẵn học viên × đề đó.
+  const [attemptsFocus, setAttemptsFocus] = useState<{ userId: string; quizId: number; key: number } | null>(null);
   const [quizSearch, setQuizSearch] = useState("");
   const [enrolledSearch, setEnrolledSearch] = useState("");
   // Vai trò TRONG khóa của từng người (Học viên/Giáo viên) — tải riêng, ghép theo userId vào bảng.
@@ -332,7 +344,10 @@ export default function AdminCourseGradebookPage() {
                 <button
                   key={id}
                   type="button"
-                  onClick={() => setTab(id)}
+                  onClick={() => {
+                    setTab(id);
+                    if (id === "attempts") setAttemptsFocus(null);
+                  }}
                   className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 text-sm font-semibold transition-colors ${
                     tab === id ? "bg-primary-fill text-white" : "text-muted hover:text-text"
                   }`}
@@ -632,7 +647,26 @@ export default function AdminCourseGradebookPage() {
             )}
 
             {tab === "sections" && (
-              <SectionScores token={token} courseId={courseId} sections={data.sections ?? []} />
+              <SectionScores
+                token={token}
+                courseId={courseId}
+                sections={data.sections ?? []}
+                onOpenAttempts={(userId, quizId) => {
+                  setAttemptsFocus({ userId, quizId, key: Date.now() });
+                  setTab("attempts");
+                }}
+              />
+            )}
+
+            {tab === "attempts" && (
+              <CourseAttemptsPanel
+                key={attemptsFocus?.key ?? 0}
+                token={token}
+                courseId={courseId}
+                members={members}
+                initialUserId={attemptsFocus?.userId}
+                initialQuizId={attemptsFocus?.quizId}
+              />
             )}
 
             {tab === "quizzes" && (
@@ -708,12 +742,17 @@ function SectionScores({
   token,
   courseId,
   sections,
+  onOpenAttempts,
 }: {
   token: string;
   courseId: number;
   sections: CourseGradebook["sections"];
+  /** Mở danh sách MỌI lượt làm của 1 học viên với 1 đề (tab "Tất cả lượt làm"). */
+  onOpenAttempts: (userId: string, quizId: number) => void;
 }) {
   const [sectionId, setSectionId] = useState<number | null>(null);
+  // Chọn học viên để xuất CSV; không chọn ai thì xuất tất cả.
+  const [picked, setPicked] = useState<Set<string>>(new Set());
   const [detail, setDetail] = useState<SectionGradebook | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
 
@@ -734,6 +773,7 @@ function SectionScores({
   }, [token, courseId, sectionId]);
 
   function open(id: number) {
+    setPicked(new Set());
     setDetail(null);
     setLoadError(null);
     setSectionId(id);
@@ -747,20 +787,39 @@ function SectionScores({
 
   function exportMatrix() {
     if (!detail) return;
+    const students = picked.size > 0 ? detail.students.filter((s) => picked.has(s.userId)) : detail.students;
     downloadCsvTable(
       `diem-${slug(detail.sectionTitle)}.csv`,
-      ["Học viên", "Tên đăng nhập", ...detail.quizzes.map((q) => q.quizTitle), "Điểm TB section (%)"],
-      detail.students.map((s) => [
+      [
+        "Học viên",
+        "Tên đăng nhập",
+        ...detail.quizzes.flatMap((q) => [q.quizTitle, `${q.quizTitle} — bắt đầu`, `${q.quizTitle} — nộp bài`, `${q.quizTitle} — số lượt`]),
+        "Điểm TB section (%)",
+      ],
+      students.map((s) => [
         s.userName,
         s.username,
-        ...s.cells.map((c) => {
-          if (c.attempts === 0) return "";
-          if (!c.graded) return "Chưa có điểm";
-          return `${c.rawScore}/${c.maxScore ?? "?"}${c.percent != null ? ` (${c.percent}%)` : ""}`;
+        ...s.cells.flatMap((c) => {
+          if (c.attempts === 0) return ["", "", "", ""];
+          const score = !c.graded
+            ? c.status === "IN_PROGRESS"
+              ? "Đang làm"
+              : "Chưa có điểm"
+            : `${c.rawScore}/${c.maxScore ?? "?"}${c.percent != null ? ` (${c.percent}%)` : ""}`;
+          return [score, fmtShort(c.startedAt), fmtShort(c.submittedAt), c.attempts];
         }),
         s.avgPercent,
       ]),
     );
+  }
+
+  function togglePicked(userId: string) {
+    setPicked((prev) => {
+      const next = new Set(prev);
+      if (next.has(userId)) next.delete(userId);
+      else next.add(userId);
+      return next;
+    });
   }
 
   if (sectionId == null) {
@@ -830,11 +889,17 @@ function SectionScores({
               disabled={detail.students.length === 0}
               className="flex items-center gap-1.5 rounded-lg border border-border bg-surface px-3 py-1.5 text-sm font-semibold text-accent hover:bg-soft disabled:opacity-50"
             >
-              <Download className="h-4 w-4" /> Xuất CSV
+              <Download className="h-4 w-4" /> {picked.size > 0 ? `Xuất CSV (${picked.size} học viên đã chọn)` : "Xuất CSV (tất cả)"}
             </button>
           </div>
         )}
       </div>
+      {detail && (
+        <p className="text-xs text-muted">
+          Ô điểm hiện lượt có điểm cao nhất kèm giờ bắt đầu / nộp bài. Bấm “n lượt” để xem và chấm MỌI lượt làm của học
+          viên đó. Tick học viên để chỉ xuất những người đã chọn.
+        </p>
+      )}
 
       {loadError && <p className="text-sm text-red">{loadError}</p>}
       {!detail && !loadError && <p className="text-sm text-muted">Đang tải…</p>}
@@ -847,7 +912,19 @@ function SectionScores({
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border bg-bg text-left text-xs uppercase tracking-wide text-muted">
-                <th className="sticky left-0 bg-bg px-4 py-3 font-semibold">Học viên</th>
+                <th className="sticky left-0 bg-bg px-4 py-3 font-semibold">
+                  <span className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={detail.students.length > 0 && picked.size === detail.students.length}
+                      onChange={() =>
+                        setPicked(picked.size === detail.students.length ? new Set() : new Set(detail.students.map((s) => s.userId)))
+                      }
+                      aria-label="Chọn tất cả học viên"
+                    />
+                    Học viên
+                  </span>
+                </th>
                 {detail.quizzes.map((q) => (
                   <th key={q.quizId} className="px-4 py-3 font-semibold normal-case tracking-normal">
                     <Link href={`/admin/quizzes/${q.quizId}`} className="text-accent hover:underline">
@@ -872,27 +949,57 @@ function SectionScores({
                 detail.students.map((s) => (
                   <tr key={s.userId} className="border-b border-border last:border-0 hover:bg-soft">
                     <td className="sticky left-0 bg-surface px-4 py-3">
-                      <Link
-                        href={`/admin/students/${s.username}`}
-                        className="font-semibold text-accent hover:underline"
-                      >
-                        {s.userName}
-                      </Link>
-                      <p className="text-xs text-muted">@{s.username}</p>
+                      <div className="flex items-start gap-2">
+                        <input
+                          type="checkbox"
+                          className="mt-1"
+                          checked={picked.has(s.userId)}
+                          onChange={() => togglePicked(s.userId)}
+                          aria-label={`Chọn ${s.userName}`}
+                        />
+                        <div>
+                          <Link
+                            href={`/admin/students/${s.username}`}
+                            className="font-semibold text-accent hover:underline"
+                          >
+                            {s.userName}
+                          </Link>
+                          <p className="text-xs text-muted">@{s.username}</p>
+                        </div>
+                      </div>
                     </td>
                     {s.cells.map((c) => (
-                      <td key={c.quizId} className="px-4 py-3 font-mono">
+                      <td key={c.quizId} data-testid={`section-cell-${s.userId}-${c.quizId}`} className="px-4 py-3 align-top font-mono">
                         {c.attempts === 0 ? (
                           <span className="text-muted">—</span>
-                        ) : !c.graded ? (
-                          <span className="text-xs italic text-muted">Chưa có điểm</span>
                         ) : (
                           <>
-                            <span className="font-semibold">
-                              {c.rawScore}/{c.maxScore ?? "?"}
-                            </span>
-                            {c.percent != null && <p className="text-xs text-muted">{c.percent}%</p>}
-                            {c.bandScore != null && <p className="text-xs text-muted">Band {c.bandScore}</p>}
+                            {!c.graded ? (
+                              <span className="text-xs italic text-muted">
+                                {c.status === "IN_PROGRESS" ? "Đang làm" : "Chưa có điểm"}
+                              </span>
+                            ) : (
+                              <>
+                                <span className="font-semibold">
+                                  {c.rawScore}/{c.maxScore ?? "?"}
+                                </span>
+                                {c.percent != null && <p className="text-xs text-muted">{c.percent}%</p>}
+                                {c.bandScore != null && <p className="text-xs text-muted">Band {c.bandScore}</p>}
+                              </>
+                            )}
+                            <p className="mt-1 whitespace-nowrap font-sans text-[11px] text-muted">
+                              BĐ {fmtShort(c.startedAt)}
+                            </p>
+                            <p className="whitespace-nowrap font-sans text-[11px] text-muted">
+                              Nộp {c.submittedAt ? fmtShort(c.submittedAt) : "—"}
+                            </p>
+                            <button
+                              type="button"
+                              onClick={() => onOpenAttempts(s.userId, c.quizId)}
+                              className="mt-0.5 font-sans text-[11px] font-semibold text-accent hover:underline"
+                            >
+                              {c.attempts} lượt →
+                            </button>
                           </>
                         )}
                       </td>

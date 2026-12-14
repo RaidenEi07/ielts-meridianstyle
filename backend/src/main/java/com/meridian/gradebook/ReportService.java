@@ -8,6 +8,7 @@ import com.meridian.catalog.EnrollmentRepository;
 import com.meridian.catalog.CourseRepository;
 import com.meridian.common.ApiException;
 import com.meridian.gradebook.dto.ReportDtos.AttemptSummary;
+import com.meridian.gradebook.dto.ReportDtos.CourseAttemptRow;
 import com.meridian.gradebook.dto.ReportDtos.CourseGradebook;
 import com.meridian.gradebook.dto.ReportDtos.CourseGradebookQuizRow;
 import com.meridian.gradebook.dto.ReportDtos.CourseGradebookSectionRow;
@@ -37,6 +38,7 @@ import com.meridian.question.QuestionService;
 import com.meridian.rbac.Context;
 import com.meridian.rbac.ContextService;
 import com.meridian.rbac.PermissionService;
+import com.meridian.user.User;
 import com.meridian.user.UserRepository;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -69,13 +71,15 @@ public class ReportService {
     private final QuizAttemptAnswerRepository answerRepository;
     private final QuizQuestionRepository quizQuestionRepository;
     private final QuestionService questionService;
+    private final GradeHistoryRepository gradeHistoryRepository;
 
     public ReportService(QuizAttemptRepository attemptRepository, QuizRepository quizRepository,
             EnrollmentRepository enrollmentRepository, CourseRepository courseRepository,
             CourseSectionRepository courseSectionRepository,
             UserRepository userRepository, PermissionService permissionService,
             ContextService contextService, QuizAttemptAnswerRepository answerRepository,
-            QuizQuestionRepository quizQuestionRepository, QuestionService questionService) {
+            QuizQuestionRepository quizQuestionRepository, QuestionService questionService,
+            GradeHistoryRepository gradeHistoryRepository) {
         this.attemptRepository = attemptRepository;
         this.quizRepository = quizRepository;
         this.enrollmentRepository = enrollmentRepository;
@@ -87,6 +91,7 @@ public class ReportService {
         this.answerRepository = answerRepository;
         this.quizQuestionRepository = quizQuestionRepository;
         this.questionService = questionService;
+        this.gradeHistoryRepository = gradeHistoryRepository;
     }
 
     // ---- Student gradebook (điểm của tôi) ----
@@ -592,12 +597,73 @@ public class ReportService {
     private SectionGradebookCell cellFor(Long quizId, List<QuizAttempt> attempts) {
         QuizAttempt best = bestAttempt(attempts);
         if (best == null) {
-            return new SectionGradebookCell(quizId, null, null, null, null, 0, false);
+            return new SectionGradebookCell(quizId, null, null, null, null, 0, false, null, null, null, null);
+        }
+        // Chưa lượt nào có điểm (vd đang làm dở) → hiện lượt MỚI NHẤT thay vì 1 lượt bất kỳ.
+        if (best.getRawScore() == null) {
+            best = attempts.stream().max(Comparator.comparing(QuizAttempt::getStartedAt,
+                    Comparator.nullsFirst(Comparator.naturalOrder()))).orElse(best);
         }
         BigDecimal percent = percentOf(best);
         return new SectionGradebookCell(quizId, best.getRawScore(), best.getMaxScore(),
                 percent == null ? null : scale(percent), best.getBandScore(), attempts.size(),
-                best.getRawScore() != null);
+                best.getRawScore() != null, best.getId(), best.getStartedAt(), best.getSubmittedAt(),
+                best.getStatus() == null ? null : best.getStatus().name());
+    }
+
+    /**
+     * MỌI lượt làm bài của mọi tài khoản trên các đề của khóa (tab "Tất cả lượt làm"), mới bắt đầu trước. Cùng
+     * quyền với sổ điểm khóa (report:viewlive tại khóa). 3 truy vấn gộp cho cả khóa, không lặp theo lượt.
+     */
+    @Transactional(readOnly = true)
+    public List<CourseAttemptRow> courseAttempts(UUID uid, Long courseId) {
+        Course course = courseRepository.findById(courseId)
+                .orElseThrow(() -> ApiException.notFound("Không tìm thấy khóa học"));
+        permissionService.requireCapability(uid, "report:viewlive", ctxId(course.getContext()));
+
+        List<CourseSection> sections = courseSectionRepository.findByCourseIdOrderBySortOrderAscIdAsc(courseId);
+        Map<Long, String> sectionTitleById = sections.stream()
+                .collect(Collectors.toMap(CourseSection::getId, CourseSection::getTitle));
+        if (sectionTitleById.isEmpty()) {
+            return List.of();
+        }
+        Map<Long, Quiz> quizById = quizRepository.findBySectionIdIn(new ArrayList<>(sectionTitleById.keySet()))
+                .stream().collect(Collectors.toMap(Quiz::getId, q -> q));
+        if (quizById.isEmpty()) {
+            return List.of();
+        }
+        List<QuizAttempt> attempts = attemptRepository.findByQuizIdIn(new ArrayList<>(quizById.keySet()));
+        if (attempts.isEmpty()) {
+            return List.of();
+        }
+        List<Long> attemptIds = attempts.stream().map(QuizAttempt::getId).toList();
+        java.util.Set<Long> ungraded = new java.util.HashSet<>();
+        java.util.Set<Long> edited = new java.util.HashSet<>();
+        for (int i = 0; i < attemptIds.size(); i += 5000) {
+            List<Long> chunk = attemptIds.subList(i, Math.min(attemptIds.size(), i + 5000));
+            ungraded.addAll(answerRepository.findAttemptIdsWithUngradedEssay(chunk));
+            edited.addAll(gradeHistoryRepository.findAttemptIdsWithHistory(chunk));
+        }
+        Map<UUID, User> users = userRepository.findAllById(attempts.stream().map(QuizAttempt::getUserId)
+                .distinct().toList()).stream().collect(Collectors.toMap(User::getId, u -> u));
+
+        return attempts.stream()
+                .sorted(Comparator.comparing(QuizAttempt::getStartedAt,
+                        Comparator.nullsLast(Comparator.reverseOrder())))
+                .map(a -> {
+                    Quiz quiz = quizById.get(a.getQuiz().getId());
+                    User u = users.get(a.getUserId());
+                    Long sectionId = quiz.getSection() != null ? quiz.getSection().getId() : null;
+                    return new CourseAttemptRow(a.getId(), a.getUserId(),
+                            u != null ? u.getFullName() : null, u != null ? u.getUsername() : null,
+                            quiz.getId(), quiz.getTitle(), sectionId,
+                            sectionId != null ? sectionTitleById.get(sectionId) : null,
+                            a.getAttemptNumber(), a.getStatus() == null ? null : a.getStatus().name(),
+                            a.getStartedAt(), a.getSubmittedAt(), a.getRawScore(), a.getMaxScore(),
+                            a.getBandScore(), a.getViolations(),
+                            ungraded.contains(a.getId()) && a.getStatus() != AttemptStatus.IN_PROGRESS,
+                            edited.contains(a.getId()));
+                }).toList();
     }
 
     /** Lượt làm có điểm cao nhất; lượt chưa có điểm xếp sau mọi lượt đã có điểm. */

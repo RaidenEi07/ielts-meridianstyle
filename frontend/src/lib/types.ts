@@ -495,6 +495,8 @@ export interface GradedItem {
   clozeSubCorrect: Record<string, boolean>;
   /** Kéo-thả vào câu: nhãn ô -> đặt đúng/sai, để tô màu từng ô lúc xem lại. Rỗng với dạng khác. */
   dragSlotCorrect?: Record<string, boolean>;
+  /** Nhận xét của giáo viên cho câu này (chấm tay / sửa điểm). */
+  feedback?: string | null;
 }
 
 export interface AttemptResult {
@@ -585,6 +587,52 @@ export interface AnswerGradingDto {
   correctAnswerText: string | null;
   /** Câu trả lời của học sinh, dạng văn bản đọc được — null khi bỏ trống. */
   studentAnswerText: string | null;
+  /** Nhận xét của giáo viên cho câu này (null nếu chưa có). */
+  feedback: string | null;
+}
+
+/** 1 dòng nhật ký chấm/sửa điểm. */
+export interface GradeHistoryEntry {
+  id: number;
+  answerId: number | null;
+  changedBy: string | null;
+  changedByName: string | null;
+  changedByUsername: string | null;
+  /** "Câu 3 — Task 2" */
+  questionName: string | null;
+  oldMark: number | null;
+  newMark: number | null;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface AttemptAnswers {
+  attemptId: number;
+  answers: AnswerGradingDto[];
+}
+
+/** 1 lượt làm bài trong khóa — tab "Tất cả lượt làm" của sổ điểm. */
+export interface CourseAttemptRow {
+  attemptId: number;
+  userId: string;
+  userName: string | null;
+  username: string | null;
+  quizId: number;
+  quizTitle: string;
+  sectionId: number | null;
+  sectionTitle: string | null;
+  attemptNumber: number;
+  status: string;
+  startedAt: string | null;
+  submittedAt: string | null;
+  rawScore: number | null;
+  maxScore: number | null;
+  bandScore: number | null;
+  violations: number;
+  /** Còn câu Tự luận đã viết mà chưa chấm. */
+  needsGrading: boolean;
+  /** Đã có giáo viên chấm/sửa điểm (xem nhật ký trong chi tiết bài làm). */
+  teacherEdited: boolean;
 }
 
 export interface MonthlyPoint {
@@ -709,6 +757,11 @@ export interface SectionGradebookCell {
   bandScore: number | null;
   attempts: number;
   graded: boolean;
+  /** Lượt đang hiện trong ô (điểm cao nhất, hoặc mới nhất nếu chưa có điểm). */
+  attemptId: number | null;
+  startedAt: string | null;
+  submittedAt: string | null;
+  status: string | null;
 }
 
 export interface SectionGradebookStudentRow {

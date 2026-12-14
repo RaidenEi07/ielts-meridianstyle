@@ -89,7 +89,8 @@ class SectionGradebookTest {
     private ReportService service() {
         return new ReportService(attemptRepository, quizRepository, enrollmentRepository,
                 courseRepository, courseSectionRepository, userRepository, permissionService,
-                contextService, answerRepository, quizQuestionRepository, questionService);
+                contextService, answerRepository, quizQuestionRepository, questionService,
+                org.mockito.Mockito.mock(GradeHistoryRepository.class));
     }
 
     private CourseSection section(Long id, String title) {

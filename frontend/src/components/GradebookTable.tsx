@@ -8,7 +8,7 @@ import { ApiError, gradingAdminApi } from "@/lib/api";
 import { downloadAttemptPdf, downloadGradebookCsv } from "@/lib/export";
 import { TYPE_META } from "@/lib/questionTypes";
 import { useToast } from "@/store/toast";
-import type { AnswerGradingDto, AttemptSummary, GradebookRow } from "@/lib/types";
+import type { AnswerGradingDto, AttemptSummary, GradeHistoryEntry, GradebookRow } from "@/lib/types";
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   GRADED: { label: "Đã chấm", cls: "bg-green-soft text-green" },
@@ -71,9 +71,10 @@ function ManualGradeForm({
   onGraded: () => void;
 }) {
   const toast = useToast();
-  const [editing, setEditing] = useState(answer.awardedMark == null);
+  // Câu Tự luận chưa chấm thì mở sẵn form; câu đã có điểm (kể cả câu tự chấm) bấm "Sửa điểm" mới mở.
+  const [editing, setEditing] = useState(answer.needsManualGrading && answer.awardedMark == null);
   const [score, setScore] = useState(answer.awardedMark != null ? String(answer.awardedMark) : "");
-  const [reason, setReason] = useState("");
+  const [feedback, setFeedback] = useState(answer.feedback ?? "");
   const [saving, setSaving] = useState(false);
 
   async function save() {
@@ -87,11 +88,10 @@ function ManualGradeForm({
     try {
       await gradingAdminApi.gradeAnswer(token, attemptId, answer.answerId, {
         awardedMark: mark,
-        reason: reason.trim() || undefined,
+        feedback: feedback.trim(),
       });
-      toast.success("Đã lưu điểm.");
+      toast.success("Đã lưu điểm và nhận xét.");
       setEditing(false);
-      setReason("");
       onGraded();
     } catch (err) {
       toast.error(err instanceof ApiError ? err.message : "Chấm điểm thất bại");
@@ -102,18 +102,26 @@ function ManualGradeForm({
 
   if (!editing) {
     return (
-      <button
-        type="button"
-        onClick={() => setEditing(true)}
-        className="text-xs font-semibold text-accent hover:underline"
-      >
-        {answer.awardedMark != null ? "Sửa điểm" : "Chấm điểm"}
-      </button>
+      <div className="space-y-1.5">
+        {answer.feedback && (
+          <div data-testid={`answer-feedback-${answer.quizQuestionId}`} className="rounded-lg bg-accent-soft p-2 text-sm">
+            <p className="text-xs font-semibold text-accent">Nhận xét của giáo viên</p>
+            <p className="whitespace-pre-wrap">{answer.feedback}</p>
+          </div>
+        )}
+        <button
+          type="button"
+          onClick={() => setEditing(true)}
+          className="btn-edit text-xs"
+        >
+          {answer.awardedMark != null ? "Sửa điểm / nhận xét" : "Chấm điểm"}
+        </button>
+      </div>
     );
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg p-2">
+    <div data-testid="ManualGradeForm" className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-bg p-2">
       <input
         type="number"
         min={0}
@@ -125,12 +133,13 @@ function ManualGradeForm({
         className="input w-20 text-sm"
       />
       <span className="text-xs text-muted">/ {answer.mark ?? "—"}</span>
-      <input
-        type="text"
-        value={reason}
-        onChange={(e) => setReason(e.target.value)}
-        placeholder="Nhận xét (tùy chọn)"
-        className="input min-w-[10rem] flex-1 text-sm"
+      <textarea
+        value={feedback}
+        onChange={(e) => setFeedback(e.target.value)}
+        placeholder="Nhận xét cho học viên (tùy chọn) — học viên thấy khi xem lại bài"
+        rows={3}
+        maxLength={5000}
+        className="input order-last w-full text-sm"
       />
       <button
         type="button"
@@ -151,7 +160,47 @@ function ManualGradeForm({
   );
 }
 
-function AttemptDetailModal({
+/** Nhật ký chấm/sửa điểm của 1 lượt làm: ai sửa, lúc nào, câu nào, điểm cũ → mới, nhận xét. */
+function GradeHistoryList({ token, attemptId, version }: { token: string; attemptId: number; version: number }) {
+  const [rows, setRows] = useState<GradeHistoryEntry[] | null>(null);
+  useEffect(() => {
+    let alive = true;
+    gradingAdminApi
+      .history(token, attemptId)
+      .then((r) => alive && setRows(r))
+      .catch(() => alive && setRows([]));
+    return () => {
+      alive = false;
+    };
+  }, [token, attemptId, version]);
+  if (!rows) return null;
+  return (
+    <div data-testid="GradeHistoryList" className="mt-4 border-t border-border pt-3">
+      <p className="mb-2 text-sm font-semibold">Nhật ký chấm / sửa điểm</p>
+      {rows.length === 0 ? (
+        <p className="text-xs text-muted">Chưa có giáo viên nào chấm hay sửa điểm bài này.</p>
+      ) : (
+        <ul className="space-y-1.5 text-xs">
+          {rows.map((h) => (
+            <li key={h.id} className="rounded-lg bg-bg p-2">
+              <p>
+                <span className="font-semibold">{h.changedByName ?? "(tài khoản đã xóa)"}</span>
+                {h.changedByUsername && <span className="text-muted"> @{h.changedByUsername}</span>}
+                <span className="text-muted"> · {fmtDate(h.createdAt)}</span>
+              </p>
+              <p className="text-muted">
+                {h.questionName ?? "Câu đã bị xóa"}: điểm {h.oldMark ?? "chưa chấm"} → <b className="text-text">{h.newMark ?? "—"}</b>
+              </p>
+              {h.reason && <p className="mt-0.5 whitespace-pre-wrap">“{h.reason}”</p>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+export function AttemptDetailModal({
   attemptId,
   token,
   studentName,
@@ -173,6 +222,7 @@ function AttemptDetailModal({
   const [answers, setAnswers] = useState<AnswerGradingDto[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState<Set<number>>(new Set());
+  const [historyVersion, setHistoryVersion] = useState(0);
 
   function toggleExpanded(quizQuestionId: number) {
     setExpanded((prev) => {
@@ -197,6 +247,7 @@ function AttemptDetailModal({
 
   function handleGraded() {
     loadAnswers();
+    setHistoryVersion((v) => v + 1);
     onGraded?.();
   }
 
@@ -206,11 +257,18 @@ function AttemptDetailModal({
       onClick={onClose}
     >
       <div
-        className="max-h-[85vh] w-full max-w-xl overflow-y-auto rounded-card border border-border bg-surface p-6 shadow-lg"
+        data-testid="AttemptDetailModal"
+        className="max-h-[85vh] w-full max-w-3xl overflow-y-auto rounded-card border border-border bg-surface p-6 shadow-lg"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between gap-3">
-          <h3 className="text-lg font-semibold">Chi tiết lượt làm bài</h3>
+          <div>
+            <h3 className="text-lg font-semibold">Chi tiết lượt làm bài</h3>
+            <p className="text-xs text-muted">
+              {studentName} · {quizTitle} · lượt {attempt.attemptNumber} · điểm {attempt.rawScore ?? "—"}/
+              {attempt.maxScore ?? "—"}
+            </p>
+          </div>
           <div className="flex items-center gap-3">
             {answers && (
               <button
@@ -354,6 +412,19 @@ function AttemptDetailModal({
                         )}
                       </div>
                       <ManualGradeForm
+                        key={`${a.answerId}-${a.awardedMark}-${a.feedback ?? ""}`}
+                        token={token}
+                        attemptId={attemptId}
+                        answer={a}
+                        onGraded={handleGraded}
+                      />
+                    </div>
+                  )}
+                  {/* Câu tự chấm (trắc nghiệm, điền từ…) giáo viên vẫn sửa được điểm + nhận xét nếu cần. */}
+                  {token && !a.needsManualGrading && a.answered && a.answerId != null && (
+                    <div className="ml-9">
+                      <ManualGradeForm
+                        key={`${a.answerId}-${a.awardedMark}-${a.feedback ?? ""}`}
                         token={token}
                         attemptId={attemptId}
                         answer={a}
@@ -366,6 +437,7 @@ function AttemptDetailModal({
             })}
           </ul>
         )}
+        {token && answers && <GradeHistoryList token={token} attemptId={attemptId} version={historyVersion} />}
       </div>
     </div>
   );

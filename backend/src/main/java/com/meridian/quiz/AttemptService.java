@@ -481,7 +481,8 @@ public class AttemptService {
                     qq.getGroupIntro(), correctOptionIds, clozeSubCorrect,
                     "DRAG_DROP_TEXT".equals(q.type())
                             ? gradingService.dragSlotResults(q, a != null ? parse(a.getResponse()) : null)
-                            : Map.of());
+                            : Map.of(),
+                    a != null ? a.getFeedback() : null);
         }).toList();
 
         return new AttemptResult(attempt.getId(), attempt.getStatus().name(),

@@ -248,6 +248,12 @@ export async function downloadAttemptPdf(params: {
             : ""
         }
         <div style="font-size:12px"><strong style="color:#334155">Học sinh trả lời:</strong> ${studentAnswer}</div>
+        <div style="font-size:12px;margin-top:4px"><strong style="color:#334155">Điểm:</strong> ${a.awardedMark ?? "chưa chấm"}/${a.mark ?? "—"}</div>
+        ${
+          a.feedback
+            ? `<div style="font-size:12px;margin-top:4px"><strong style="color:#b45309">Nhận xét của giáo viên:</strong> ${nl2br(a.feedback)}</div>`
+            : ""
+        }
       </div>`;
     })
     .join("");

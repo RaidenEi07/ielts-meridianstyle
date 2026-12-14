@@ -47,7 +47,8 @@ class ReportServiceTest {
     private ReportService reportService() {
         return new ReportService(attemptRepository, quizRepository, enrollmentRepository,
                 courseRepository, courseSectionRepository, userRepository, permissionService,
-                contextService, answerRepository, quizQuestionRepository, questionService);
+                contextService, answerRepository, quizQuestionRepository, questionService,
+                org.mockito.Mockito.mock(GradeHistoryRepository.class));
     }
 
     private QuizAttempt attempt(Long id, AttemptStatus status) {

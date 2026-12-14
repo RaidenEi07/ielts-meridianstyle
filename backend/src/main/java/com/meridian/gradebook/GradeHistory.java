@@ -41,7 +41,7 @@ public class GradeHistory {
     @Column(name = "new_mark", precision = 6, scale = 2)
     private BigDecimal newMark;
 
-    @Column(length = 255)
+    @Column(columnDefinition = "text")
     private String reason;
 
     @Column(name = "created_at", nullable = false, updatable = false)

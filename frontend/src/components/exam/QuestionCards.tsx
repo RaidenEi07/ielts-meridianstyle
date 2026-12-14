@@ -41,13 +41,24 @@ export function reviewTint(review?: GradedItem): string {
   return "border-red/40 bg-red-soft";
 }
 
+/** Nhận xét của giáo viên (chấm tay / sửa điểm) — hiện khi học viên xem lại bài. */
+export function TeacherFeedback({ text }: { text: string }) {
+  return (
+    <div data-testid="TeacherFeedback">
+      <p className="mb-1 text-xs font-semibold text-accent">Nhận xét của giáo viên</p>
+      <p className="whitespace-pre-wrap">{text}</p>
+    </div>
+  );
+}
+
 /** Khối "Đáp án đúng" hiện dưới câu hỏi khi xem lại. */
 export function ReviewAnswerBox({ review }: { review: GradedItem }) {
   const hasAnything =
-    review.correctAnswerLines.length > 0 || review.answerParagraphHtml || review.explanation;
+    review.correctAnswerLines.length > 0 || review.answerParagraphHtml || review.explanation || review.feedback;
   if (!hasAnything) return null;
   return (
     <div className="mt-3 space-y-2 bg-accent-soft p-3 text-sm">
+      {review.feedback && <TeacherFeedback text={review.feedback} />}
       {review.correctAnswerLines.length > 0 && (
         <div>
           <p className="mb-1 flex items-center gap-1 text-xs font-semibold text-accent">

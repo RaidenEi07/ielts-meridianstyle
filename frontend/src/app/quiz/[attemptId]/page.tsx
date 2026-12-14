@@ -830,6 +830,7 @@ function QuizPlayerPageInner() {
                     html={answers[step.question.quizQuestionId]?.html}
                     onRichChange={(text, html) => setAnswer(step.question, { text, html })}
                     readOnly={Boolean(reviewMap?.get(step.question.quizQuestionId))}
+                    review={reviewMap?.get(step.question.quizQuestionId)}
                   />
                 )}
               </div>

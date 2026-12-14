@@ -3,6 +3,9 @@ import type {
   AdminUser,
   Announcement,
   AnswerGradingDto,
+  AttemptAnswers,
+  CourseAttemptRow,
+  GradeHistoryEntry,
   AppNotification,
   AttemptPlayer,
   AttemptResult,
@@ -956,11 +959,23 @@ export const gradingAdminApi = {
     token: string,
     attemptId: number,
     answerId: number,
-    req: { awardedMark: number; reason?: string },
+    req: { awardedMark: number; reason?: string; feedback?: string },
   ) =>
     apiFetch<AttemptResult>(`/api/admin/attempts/${attemptId}/answers/${answerId}/grade`, {
       method: "PATCH",
       body: req,
+      token,
+    }),
+
+  /** Nhật ký chấm/sửa điểm của 1 lượt làm (ai, lúc nào, câu nào, điểm cũ → mới, nhận xét). */
+  history: (token: string, attemptId: number) =>
+    apiFetch<GradeHistoryEntry[]>(`/api/admin/attempts/${attemptId}/grade-history`, { token }),
+
+  /** Đề + bài làm của nhiều lượt cùng lúc (tối đa 300) — xuất CSV kèm bài làm. */
+  answersBulk: (token: string, attemptIds: number[]) =>
+    apiFetch<AttemptAnswers[]>(`/api/admin/attempts/answers-bulk`, {
+      method: "POST",
+      body: { attemptIds },
       token,
     }),
 };
@@ -1001,6 +1016,10 @@ export const reportApi = {
 
   courseGradebook: (token: string, courseId: number) =>
     apiFetch<CourseGradebook>(`/api/admin/courses/${courseId}/gradebook`, { token }),
+
+  /** Mọi lượt làm bài của mọi tài khoản trong khóa (không chỉ lượt điểm cao nhất). */
+  courseAttempts: (token: string, courseId: number) =>
+    apiFetch<CourseAttemptRow[]>(`/api/admin/courses/${courseId}/attempts`, { token }),
 
   sectionGradebook: (token: string, courseId: number, sectionId: number) =>
     apiFetch<SectionGradebook>(

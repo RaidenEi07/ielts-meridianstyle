@@ -44,6 +44,10 @@ public class QuizAttemptAnswer {
     @Column(name = "awarded_mark", precision = 6, scale = 2)
     private BigDecimal awardedMark;
 
+    /** Nhận xét của giáo viên khi chấm/sửa điểm câu này — học viên thấy khi xem lại bài. */
+    @Column(columnDefinition = "text")
+    private String feedback;
+
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 

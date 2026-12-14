@@ -28,5 +28,7 @@ public record AnswerGradingDto(
          * response JSON theo đúng cấu trúc từng dạng câu hỏi — xem
          * AnswerDisplayService, dùng lại cách đọc field của GradingService).
          * Null khi học sinh bỏ trống. */
-        String studentAnswerText) {
+        String studentAnswerText,
+        /** Nhận xét của giáo viên cho câu này (null nếu chưa có). */
+        String feedback) {
 }

@@ -153,7 +153,38 @@ public final class ReportDtos {
             BigDecimal percent,
             BigDecimal bandScore,
             int attempts,
-            boolean graded) {
+            boolean graded,
+            /** Lượt đang hiện trong ô (điểm cao nhất; chưa có điểm thì lượt mới nhất): id, giờ bắt đầu, giờ nộp,
+             * trạng thái — để hiện ngày/giờ làm bài từng phần Reading/Listening/Writing. */
+            Long attemptId,
+            java.time.Instant startedAt,
+            java.time.Instant submittedAt,
+            String status) {
+    }
+
+    /**
+     * 1 lượt làm bài trong khóa (tab "Tất cả lượt làm"): MỌI lượt của mọi tài khoản, không chỉ lượt điểm cao
+     * nhất. {@code needsGrading} = còn câu Tự luận chưa chấm; {@code teacherEdited} = đã có giáo viên chấm/sửa.
+     */
+    public record CourseAttemptRow(
+            Long attemptId,
+            UUID userId,
+            String userName,
+            String username,
+            Long quizId,
+            String quizTitle,
+            Long sectionId,
+            String sectionTitle,
+            int attemptNumber,
+            String status,
+            java.time.Instant startedAt,
+            java.time.Instant submittedAt,
+            BigDecimal rawScore,
+            BigDecimal maxScore,
+            BigDecimal bandScore,
+            int violations,
+            boolean needsGrading,
+            boolean teacherEdited) {
     }
 
     public record SectionGradebookStudentRow(
