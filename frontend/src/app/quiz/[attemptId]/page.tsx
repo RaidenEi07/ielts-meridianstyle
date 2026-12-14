@@ -494,8 +494,10 @@ function QuizPlayerPageInner() {
   useEffect(() => {
     if (focusId == null) return;
     const [qid, subIndex] = focusId.split(":");
-    const domId = subIndex ? `blank-${qid}-${subIndex}` : `q-${qid}`;
-    const el = document.getElementById(domId);
+    // Ô trống Cloze có id riêng; các câu gộp khác (MC chọn nhiều 11-12, kéo-thả 15-20, lưới...) không có phần tử
+    // riêng cho từng số → cuộn tới cả câu thay vì không cuộn gì.
+    const el =
+      (subIndex ? document.getElementById(`blank-${qid}-${subIndex}`) : null) ?? document.getElementById(`q-${qid}`);
     el?.scrollIntoView({ behavior: "smooth", block: "center" });
   }, [focusId, stepIndex]);
 

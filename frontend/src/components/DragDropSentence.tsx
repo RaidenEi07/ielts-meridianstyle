@@ -31,9 +31,12 @@ function BlankSlot({
   targetLabel,
   filledItem,
   number,
+  domId,
   onClear,
 }: {
   targetLabel: string;
+  /** id DOM "blank-<quizQuestionId>-dd<label>" — để bấm số câu ở thanh dưới cuộn đúng tới ô này. */
+  domId?: string;
   filledItem: PlayerDragItem | null;
   /** Số thứ tự câu hỏi thật (vd 21) — hiện thành 1 huy hiệu tròn ngay trước ô
    * thả, khớp cách CLOZE đánh số từng chỗ trống (xem QuestionRenderer.tsx). */
@@ -42,7 +45,7 @@ function BlankSlot({
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: targetLabel });
   return (
-    <span className="mx-1 inline-flex items-center align-middle">
+    <span id={domId} className="mx-1 inline-flex items-center align-middle">
       {number != null && (
         <span className="mr-1 inline-grid h-5 w-5 shrink-0 place-items-center rounded-full bg-primary-soft text-[11px] font-semibold tabular-nums text-primary">
           {number}
@@ -174,6 +177,7 @@ export function DragDropSentence({
                   targetLabel={targetLabel}
                   filledItem={filledItem}
                   number={number}
+                  domId={quizQuestionId != null ? `blank-${quizQuestionId}-dd${targetLabel}` : undefined}
                   onClear={() => clearBlank(targetLabel)}
                 />
               );

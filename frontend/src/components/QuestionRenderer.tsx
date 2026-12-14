@@ -24,6 +24,45 @@ export function optionReviewClass(review: GradedItem | undefined, optionId: numb
  * (teacher/questions). Nhận PlayerQuestion đã lọc đáp án — không bao giờ nhận
  * QuestionDetail (bản đầy đủ) trực tiếp.
  */
+/** TRUE/FALSE/NOT GIVEN và YES/NO/NOT GIVEN: lựa chọn xếp HÀNG DỌC, nút radio + nhãn y như trắc nghiệm thường —
+ * giống màn thi IELTS máy thật (trước đây là các nút tròn xếp ngang). Dùng cho cả TFNG thật lẫn MC mang bộ đáp án TFNG. */
+function TfngRadioList({
+  question,
+  selectedId,
+  review,
+  onSelect,
+}: {
+  question: PlayerQuestion;
+  selectedId: number | null;
+  review: GradedItem | undefined;
+  onSelect: (optionId: number) => void;
+}) {
+  return (
+    <div className="space-y-2" data-testid={`tfng-options-${question.quizQuestionId}`}>
+      {question.options.map((o) => {
+        const checked = selectedId === o.id;
+        const reviewCls = optionReviewClass(review, o.id, checked);
+        return (
+          <label
+            key={o.id}
+            className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-1.5 text-sm text-text transition-colors ${
+              reviewCls ?? "border-transparent"
+            }`}
+          >
+            <input
+              type="radio"
+              name={`q${question.quizQuestionId}-tfng`}
+              checked={checked}
+              onChange={() => onSelect(o.id)}
+            />
+            <span className="[&>p]:inline" dangerouslySetInnerHTML={{ __html: o.content }} />
+          </label>
+        );
+      })}
+    </div>
+  );
+}
+
 export function QuestionRenderer({
   question,
   answer,
@@ -60,27 +99,12 @@ export function QuestionRenderer({
         // giống TRUE_FALSE_NOT_GIVEN thật ở case bên dưới — trước đây hiện
         // radio+nhãn như MC thường, nhìn không phân biệt được với MC thật.
         return (
-          <div className="flex flex-wrap gap-2">
-            {question.options.map((o) => {
-              const checked = selected.includes(o.id);
-              const reviewCls = optionReviewClass(review, o.id, checked);
-              return (
-                <button
-                  key={o.id}
-                  type="button"
-                  onClick={() => onChange({ selectedOptionIds: [o.id] })}
-                  className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
-                    reviewCls
-                      ?? (checked
-                        ? "border-primary bg-primary-soft text-primary"
-                        : "border-border text-muted hover:text-text")
-                  }`}
-                >
-                  <span className="[&>p]:inline" dangerouslySetInnerHTML={{ __html: o.content }} />
-                </button>
-              );
-            })}
-          </div>
+          <TfngRadioList
+            question={question}
+            selectedId={selected[0] ?? null}
+            review={review}
+            onSelect={(id) => onChange({ selectedOptionIds: [id] })}
+          />
         );
       }
 
@@ -133,27 +157,12 @@ export function QuestionRenderer({
 
     case "TRUE_FALSE_NOT_GIVEN":
       return (
-        <div className="flex flex-wrap gap-2">
-          {question.options.map((o) => {
-            const active = answer?.selectedOptionId === o.id;
-            const reviewCls = optionReviewClass(review, o.id, active);
-            return (
-              <button
-                key={o.id}
-                type="button"
-                onClick={() => onChange({ selectedOptionId: o.id })}
-                className={`rounded-full border px-4 py-1.5 text-sm font-medium transition-colors ${
-                  reviewCls
-                    ?? (active
-                      ? "border-primary bg-primary-soft text-primary"
-                      : "border-border text-muted hover:text-text")
-                }`}
-              >
-                <span className="[&>p]:inline" dangerouslySetInnerHTML={{ __html: o.content }} />
-              </button>
-            );
-          })}
-        </div>
+        <TfngRadioList
+          question={question}
+          selectedId={answer?.selectedOptionId ?? null}
+          review={review}
+          onSelect={(id) => onChange({ selectedOptionId: id })}
+        />
       );
 
     case "SHORT_ANSWER":
@@ -332,7 +341,11 @@ export function QuestionRenderer({
               </thead>
               <tbody>
                 {question.gridRows.map((row, idx) => (
-                  <tr key={row.id} className={idx % 2 === 1 ? "bg-soft/40" : undefined}>
+                  <tr
+                    key={row.id}
+                    id={`blank-${question.quizQuestionId}-gr${row.id}`}
+                    className={idx % 2 === 1 ? "bg-soft/40" : undefined}
+                  >
                     <td className="break-words border-b border-border p-3 font-medium text-text">{row.rowText}</td>
                     {question.gridColumns.map((c) => {
                       const checked = choices[String(row.id)] === c.label;
