@@ -17,6 +17,7 @@ import com.meridian.rbac.RoleRepository;
 import com.meridian.user.User;
 import com.meridian.user.UserRepository;
 import com.meridian.user.UserStatus;
+import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
 import java.util.ArrayList;
 import java.util.HashSet;
@@ -31,9 +32,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * Nhập tài khoản học viên hàng loạt từ file (Excel/CSV đọc ở trình duyệt). File KHÔNG có cột mật khẩu: mỗi
- * tài khoản mới nhận 1 mật khẩu ngẫu nhiên riêng, trả về ĐÚNG 1 LẦN trong kết quả để admin phát cho học viên
- * (không lưu dạng rõ, không ghi log, không dùng mật khẩu mặc định chung). Email đã có tài khoản thì không tạo
+ * Nhập tài khoản học viên hàng loạt từ file (Excel/CSV đọc ở trình duyệt). Dòng nào có mật khẩu trong file
+ * thì dùng đúng mật khẩu đó (8–72 ký tự); dòng nào để trống thì tài khoản mới nhận 1 mật khẩu ngẫu nhiên riêng.
+ * Mật khẩu trả về ĐÚNG 1 LẦN trong kết quả để admin phát cho học viên (không lưu dạng rõ, không ghi log,
+ * không dùng mật khẩu mặc định chung). Email đã có tài khoản thì không tạo
  * lại nhưng vẫn được thêm vào lớp/khóa nếu admin chọn.
  *
  * <p>Quyền: 'user:bulkupload'; thêm vào lớp/khóa cần thêm 'enrollment:manage'. Cả lượt nhập chạy trong 1 giao
@@ -48,6 +50,9 @@ public class UserImportService {
     /** Bỏ các ký tự dễ nhầm (0/O, 1/l/I) để học viên gõ mật khẩu được từ giấy/ảnh chụp. */
     private static final String ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789";
     private static final int PASSWORD_LENGTH = 10;
+    static final int MIN_FILE_PASSWORD = 8;
+    /** BCrypt chỉ dùng 72 byte đầu — dài hơn thì phần sau bị bỏ qua âm thầm, nên chặn luôn. */
+    static final int MAX_FILE_PASSWORD = 72;
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -120,6 +125,15 @@ public class UserImportService {
                 continue;
             }
 
+            String filePassword = row.password() == null || row.password().isBlank() ? null : row.password().strip();
+            if (filePassword != null && (filePassword.length() < MIN_FILE_PASSWORD
+                    || filePassword.getBytes(StandardCharsets.UTF_8).length > MAX_FILE_PASSWORD)) {
+                results.add(new ImportRowResult(line, fullName, email, null, null, "ERROR",
+                        "Mật khẩu trong file phải từ " + MIN_FILE_PASSWORD + " đến " + MAX_FILE_PASSWORD + " ký tự"));
+                errors++;
+                continue;
+            }
+
             String username = resolveUsername(clean(row.username()), email);
             if (username == null) {
                 results.add(new ImportRowResult(line, fullName, email, null, null, "ERROR",
@@ -128,7 +142,7 @@ public class UserImportService {
                 continue;
             }
 
-            String password = generatePassword();
+            String password = filePassword != null ? filePassword : generatePassword();
             User user = new User();
             user.setUsername(username);
             user.setEmail(email);
@@ -144,7 +158,8 @@ public class UserImportService {
             roleAssignmentRepository.save(ra);
 
             assignIds.add(user.getId());
-            results.add(new ImportRowResult(line, fullName, email, username, password, "CREATED", null));
+            results.add(new ImportRowResult(line, fullName, email, username, password, "CREATED",
+                    filePassword != null ? "Mật khẩu theo file" : "Mật khẩu do hệ thống tạo"));
             created++;
         }
 

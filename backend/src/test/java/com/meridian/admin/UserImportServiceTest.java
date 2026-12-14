@@ -76,7 +76,7 @@ class UserImportServiceTest {
     }
 
     private ImportRow row(String name, String email) {
-        return new ImportRow(name, email, null);
+        return new ImportRow(name, email, null, null);
     }
 
     private ImportUsersRequest req(Long classId, Long courseId, ImportRow... rows) {
@@ -107,6 +107,29 @@ class UserImportServiceTest {
     }
 
     @Test
+    void passwordFromFile_isUsedAsIs_blankFallsBackToRandom_tooShortIsAnError() {
+        ImportUsersResult result = service.importUsers(admin, new ImportUsersRequest(List.of(
+                new ImportRow("A", "a@example.com", null, "  Ss123456@ "),
+                new ImportRow("B", "b@example.com", null, "   "),
+                new ImportRow("C", "c@example.com", null, "short1"),
+                new ImportRow("D", "d@example.com", null, "x".repeat(73))), null, null));
+
+        assertThat(result.rows()).extracting(ImportRowResult::status)
+                .containsExactly("CREATED", "CREATED", "ERROR", "ERROR");
+        // Bỏ khoảng trắng đầu/cuối (thường dính khi copy từ Excel), còn lại giữ nguyên.
+        assertThat(result.rows().get(0).password()).isEqualTo("Ss123456@");
+        assertThat(result.rows().get(0).message()).isEqualTo("Mật khẩu theo file");
+        verify(passwordEncoder).encode("Ss123456@");
+        assertThat(result.rows().get(1).password()).hasSize(10);
+        assertThat(result.rows().get(1).message()).isEqualTo("Mật khẩu do hệ thống tạo");
+        assertThat(result.rows().get(2).password()).isNull();
+        assertThat(result.rows().get(2).message()).contains("8 đến 72");
+        assertThat(result.created()).isEqualTo(2);
+        assertThat(result.errors()).isEqualTo(2);
+        verify(roleAssignmentRepository, times(2)).save(any());
+    }
+
+    @Test
     void usernameIsDerivedFromEmail_padded_andMadeUnique() {
         when(userRepository.existsByUsernameIgnoreCase("nguyen.van")).thenReturn(true);
         when(userRepository.existsByUsernameIgnoreCase("nguyen.van2")).thenReturn(false);
@@ -125,9 +148,9 @@ class UserImportServiceTest {
         when(userRepository.existsByUsernameIgnoreCase("taken")).thenReturn(true);
 
         ImportUsersResult result = service.importUsers(admin, new ImportUsersRequest(List.of(
-                new ImportRow("A", "a@example.com", "taken"),
-                new ImportRow("B", "b@example.com", "bad name!"),
-                new ImportRow("C", "c@example.com", "chi_c")), null, null));
+                new ImportRow("A", "a@example.com", "taken", null),
+                new ImportRow("B", "b@example.com", "bad name!", null),
+                new ImportRow("C", "c@example.com", "chi_c", null)), null, null));
 
         assertThat(result.rows()).extracting(ImportRowResult::status)
                 .containsExactly("ERROR", "ERROR", "CREATED");

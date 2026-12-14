@@ -1063,6 +1063,8 @@ export interface ImportRow {
   fullName: string;
   email: string;
   username?: string;
+  /** Để trống thì hệ thống tự sinh mật khẩu ngẫu nhiên. */
+  password?: string;
 }
 
 export interface ImportRowResult {
@@ -1070,7 +1072,7 @@ export interface ImportRowResult {
   fullName: string | null;
   email: string | null;
   username: string | null;
-  /** Mật khẩu ngẫu nhiên của tài khoản MỚI tạo — chỉ có ở đây, đúng 1 lần. */
+  /** Mật khẩu của tài khoản MỚI tạo (lấy từ file hoặc tự sinh) — chỉ có ở đây, đúng 1 lần. */
   password: string | null;
   status: "CREATED" | "EXISTING" | "ERROR";
   message: string | null;

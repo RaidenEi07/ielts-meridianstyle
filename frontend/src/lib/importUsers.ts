@@ -76,8 +76,8 @@ export function parseCsvText(text: string): string[][] {
 
 /**
  * Chuyển bảng thô (mảng các dòng) thành danh sách dòng nhập. Nếu dòng đầu là tiêu đề thì dò cột theo tên
- * (Họ tên / Email / Tên đăng nhập, không phân biệt dấu); không có tiêu đề thì hiểu theo thứ tự cột
- * Họ tên, Email, Tên đăng nhập — và tự đảo nếu thấy cột đầu là email còn cột hai thì không.
+ * (Họ tên / Email / Tên đăng nhập / Mật khẩu, không phân biệt dấu); không có tiêu đề thì hiểu theo thứ tự cột
+ * Họ tên, Email, Tên đăng nhập, Mật khẩu — và tự đảo nếu thấy cột đầu là email còn cột hai thì không.
  * Throw Error (tiếng Việt) nếu có tiêu đề nhưng thiếu cột bắt buộc.
  */
 export function parseImportTable(table: unknown[][]): ParsedImport {
@@ -99,8 +99,12 @@ export function parseImportTable(table: unknown[][]): ParsedImport {
       h === "ten" ||
       h === "name",
   );
-  const userCol = findCol(
-    (h) => h.includes("dang nhap") || h.includes("username") || h.includes("tai khoan"),
+  // Dò cột mật khẩu TRƯỚC, vì tiêu đề kiểu "Mật khẩu đăng nhập" cũng chứa "đăng nhập".
+  const passCol = findCol(
+    (h) => h.includes("mat khau") || h.includes("password") || h === "pass" || h === "mk",
+  );
+  const userCol = head.findIndex(
+    (h, i) => i !== passCol && (h.includes("dang nhap") || h.includes("username") || h.includes("tai khoan")),
   );
 
   // Dòng đầu là tiêu đề khi nhận ra cột email/họ tên VÀ dòng đó không chứa địa chỉ email thật.
@@ -115,6 +119,7 @@ export function parseImportTable(table: unknown[][]): ParsedImport {
         fullName: r[nameCol] ?? "",
         email: r[emailCol] ?? "",
         username: userCol >= 0 ? r[userCol] || undefined : undefined,
+        password: passCol >= 0 ? r[passCol] || undefined : undefined,
       })),
     };
   }
@@ -125,7 +130,7 @@ export function parseImportTable(table: unknown[][]): ParsedImport {
       const swap = (r[0] ?? "").includes("@") && !(r[1] ?? "").includes("@");
       const name = swap ? r[1] : r[0];
       const email = swap ? r[0] : r[1];
-      return { fullName: name ?? "", email: email ?? "", username: r[2] || undefined };
+      return { fullName: name ?? "", email: email ?? "", username: r[2] || undefined, password: r[3] || undefined };
     }),
   };
 }
@@ -145,8 +150,13 @@ export async function readImportFile(file: File): Promise<ParsedImport> {
   throw new Error("Chỉ nhận file .xlsx hoặc .csv. File .xls cũ hãy mở bằng Excel rồi lưu lại thành .xlsx.");
 }
 
-export const IMPORT_TEMPLATE_HEADER = ["Họ tên", "Email", "Tên đăng nhập (không bắt buộc)"];
+export const IMPORT_TEMPLATE_HEADER = [
+  "Họ tên",
+  "Email",
+  "Tên đăng nhập (không bắt buộc)",
+  "Mật khẩu (không bắt buộc)",
+];
 export const IMPORT_TEMPLATE_ROWS = [
-  ["Nguyễn Văn An", "an.nguyen@example.com", ""],
-  ["Trần Thị Bình", "binh.tran@example.com", "binhtran"],
+  ["Nguyễn Văn An", "an.nguyen@example.com", "", ""],
+  ["Trần Thị Bình", "binh.tran@example.com", "binhtran", "MatKhau@2025"],
 ];

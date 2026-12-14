@@ -23,9 +23,9 @@ const STATUS_LABEL: Record<ImportRowResult["status"], { text: string; cls: strin
 };
 
 /**
- * Nhập tài khoản hàng loạt từ file Excel (.xlsx) hoặc CSV. File chỉ cần Họ tên + Email (+ Tên đăng nhập nếu
- * muốn) — KHÔNG có mật khẩu: hệ thống tự sinh mật khẩu ngẫu nhiên cho từng tài khoản mới và chỉ hiện đúng 1
- * lần ở màn kết quả, nên có nút tải danh sách về. Có thể thêm luôn vào một lớp và/hoặc ghi danh vào một khóa.
+ * Nhập tài khoản hàng loạt từ file Excel (.xlsx) hoặc CSV. File chỉ cần Họ tên + Email (+ Tên đăng nhập, Mật
+ * khẩu nếu muốn). Dòng có mật khẩu thì dùng đúng mật khẩu đó; dòng để trống thì hệ thống tự sinh mật khẩu ngẫu
+ * nhiên. Mật khẩu chỉ hiện đúng 1 lần ở màn kết quả, nên có nút tải danh sách về. Có thể thêm luôn vào một lớp và/hoặc ghi danh vào một khóa.
  */
 export function ImportUsersDialog({
   token,
@@ -85,6 +85,7 @@ export function ImportUsersDialog({
 
   const creatingClass = classId === "new";
   const rowCount = parsed?.rows.length ?? 0;
+  const withPassword = parsed?.rows.filter((r) => r.password).length ?? 0;
   const canRun = rowCount > 0 && step === "pick" && (!creatingClass || newClassName.trim().length > 0);
 
   async function run() {
@@ -170,9 +171,12 @@ export function ImportUsersDialog({
               <li>
                 <b className="text-text">Tên đăng nhập</b> (không bắt buộc — để trống thì lấy từ phần trước @ của email)
               </li>
+              <li>
+                <b className="text-text">Mật khẩu</b> (không bắt buộc, 8–72 ký tự — dòng nào để trống thì hệ thống tự tạo
+                mật khẩu ngẫu nhiên)
+              </li>
             </ul>
             <p className="mt-2 text-muted">
-              Không cần cột mật khẩu: hệ thống tự tạo mật khẩu ngẫu nhiên cho từng tài khoản mới và hiện ở bước sau.
               Mỗi lần nhập được nhiều dòng; file lớn sẽ tự chia thành nhiều lượt.
             </p>
             <button type="button" onClick={downloadTemplate} className="btn-edit mt-2">
@@ -197,7 +201,12 @@ export function ImportUsersDialog({
             <div data-testid="import-preview">
               <p className="mb-2 text-sm">
                 <b>{fileName}</b>: đọc được <b>{rowCount}</b> dòng
-                {parsed.headerDetected ? " (đã nhận dòng tiêu đề)" : " (không có dòng tiêu đề, hiểu theo thứ tự Họ tên, Email, Tên đăng nhập)"}.
+                {parsed.headerDetected
+                  ? " (đã nhận dòng tiêu đề)"
+                  : " (không có dòng tiêu đề, hiểu theo thứ tự Họ tên, Email, Tên đăng nhập, Mật khẩu)"}
+                . {withPassword > 0
+                  ? `${withPassword} dòng có mật khẩu trong file${withPassword < rowCount ? ", các dòng còn lại hệ thống tự tạo" : ""}.`
+                  : "File không có mật khẩu — hệ thống sẽ tự tạo cho từng tài khoản."}
               </p>
               <div className="max-h-48 overflow-auto rounded-lg border border-border">
                 <table className="w-full text-left text-sm">
@@ -207,6 +216,7 @@ export function ImportUsersDialog({
                       <th className="px-3 py-2 font-medium">Họ tên</th>
                       <th className="px-3 py-2 font-medium">Email</th>
                       <th className="px-3 py-2 font-medium">Tên đăng nhập</th>
+                      <th className="px-3 py-2 font-medium">Mật khẩu</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -216,6 +226,9 @@ export function ImportUsersDialog({
                         <td className="px-3 py-1.5">{r.fullName || <span className="text-red">thiếu</span>}</td>
                         <td className="px-3 py-1.5">{r.email || <span className="text-red">thiếu</span>}</td>
                         <td className="px-3 py-1.5 text-muted">{r.username ?? "—"}</td>
+                        <td className="px-3 py-1.5 font-mono text-muted" data-testid={`import-preview-password-${i}`}>
+                          {r.password ?? <span className="font-sans">tự tạo</span>}
+                        </td>
                       </tr>
                     ))}
                   </tbody>

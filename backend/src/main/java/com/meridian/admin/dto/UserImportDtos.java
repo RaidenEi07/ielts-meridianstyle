@@ -10,8 +10,11 @@ public final class UserImportDtos {
     private UserImportDtos() {
     }
 
-    /** Mỗi mục là 1 dòng của file; username để trống thì tự suy từ email. KHÔNG có mật khẩu — hệ thống tự sinh. */
-    public record ImportRow(String fullName, String email, String username) {
+    /**
+     * Mỗi mục là 1 dòng của file; username để trống thì tự suy từ email. password để trống thì hệ thống tự sinh
+     * mật khẩu ngẫu nhiên; có thì dùng đúng mật khẩu đó (8–72 ký tự).
+     */
+    public record ImportRow(String fullName, String email, String username, String password) {
     }
 
     public record ImportUsersRequest(
