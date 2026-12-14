@@ -346,6 +346,7 @@ export function EmbeddedMatchingInfoCard({
   return (
     <div
       id={`q-${question.quizQuestionId}`}
+      data-testid="EmbeddedMatchingInfoCard"
       className={`border p-4 transition-colors ${
         focused ? "border-text ring-2 ring-text/30 bg-surface" : reviewTint(review) || "border-border bg-surface"
       }`}
@@ -357,9 +358,25 @@ export function EmbeddedMatchingInfoCard({
         >
           {index}
         </span>
-        <p className="flex-1 text-sm text-muted">
-          Chọn tiêu đề phù hợp cho mỗi đoạn văn bằng ô chọn ngay trong đoạn văn bên trái.
-        </p>
+        <div className="min-w-0 flex-1 space-y-3 text-sm text-text">
+          {question.groupIntro?.trim() && (
+            <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: question.groupIntro }} />
+          )}
+          {question.stem?.trim() && (
+            <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: question.stem }} />
+          )}
+          {question.dragItems.length > 0 && (
+            <div data-testid="heading-list" className="border border-border p-3">
+              <p className="mb-2 font-semibold">List of Headings</p>
+              <ul className="space-y-1">
+                {question.dragItems.map((item) => (
+                  <li key={item.id} className="[&>p]:inline" dangerouslySetInnerHTML={{ __html: item.content }} />
+                ))}
+              </ul>
+            </div>
+          )}
+          <p className="text-xs text-muted">Chọn tiêu đề cho từng đoạn bằng ô chọn ở đầu đoạn trong bài đọc bên trái.</p>
+        </div>
         {review && <ReviewStatusBadge review={review} />}
         <button
           type="button"
