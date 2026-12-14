@@ -39,7 +39,8 @@ public final class QuizRequests {
             Boolean allowReviewAfterSubmit,
             Boolean audioControlsEnabled,
             /** null = giữ nguyên; {"conditions":[]} = bỏ mọi điều kiện mở/khóa. */
-            tools.jackson.databind.JsonNode accessRules) {
+            tools.jackson.databind.JsonNode accessRules,
+            Boolean blockBrowserFind) {
     }
 
     public record ImportQuestions(

@@ -68,6 +68,10 @@ public class Quiz {
     @Column(name = "audio_controls_enabled", nullable = false)
     private boolean audioControlsEnabled = false;
 
+    /** Chặn phím tìm trong trang (Ctrl/Cmd+F, F3, Ctrl+G) khi làm bài. */
+    @Column(name = "block_browser_find", nullable = false)
+    private boolean blockBrowserFind = false;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private QuizStatus status = QuizStatus.DRAFT;

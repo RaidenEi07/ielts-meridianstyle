@@ -314,7 +314,7 @@ public class CourseImportService {
                     quizService.updateQuiz(actorId, matchedQuiz.getId(), new QuizRequests.UpdateQuiz(
                             qb.title(), qb.intro(), qb.timeLimitSeconds(), qb.maxAttempts(),
                             qb.shuffleQuestions(), qb.antiCheatEnabled(), qb.maxViolations(),
-                            qb.passMark(), qb.status(), null, null, null));
+                            qb.passMark(), qb.status(), null, null, null, null));
                     quizId = matchedQuiz.getId();
                     quizzesReused++;
                 } else {

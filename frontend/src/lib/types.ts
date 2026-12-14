@@ -367,6 +367,8 @@ export interface QuizSummary {
   audienceGroup: CourseAudienceGroup;
   allowReviewAfterSubmit: boolean;
   audioControlsEnabled: boolean;
+  /** Chặn Ctrl/Cmd+F, F3, Ctrl+G khi làm bài. */
+  blockBrowserFind?: boolean;
   /** Điều kiện mở/khóa — chỉ có khi người xem sửa được khóa. */
   accessRules?: AccessRules | null;
   /** Kết quả xét điều kiện (gồm cả điều kiện của buổi) cho học viên đang xem. */
@@ -510,6 +512,8 @@ export interface AttemptPlayer {
   violations: number;
   examTemplateCode: string | null;
   audioControlsEnabled: boolean;
+  /** Chặn Ctrl/Cmd+F, F3, Ctrl+G khi làm bài. */
+  blockBrowserFind?: boolean;
   pages: ExamPage[];
   questions: PlayerQuestion[];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any

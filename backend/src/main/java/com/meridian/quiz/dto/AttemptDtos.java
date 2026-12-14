@@ -102,6 +102,7 @@ public final class AttemptDtos {
             int violations,
             String examTemplateCode,
             boolean audioControlsEnabled,
+            boolean blockBrowserFind,
             List<PagePlayer> pages,
             List<PlayerQuestion> questions,
             Map<Long, JsonNode> savedAnswers) {

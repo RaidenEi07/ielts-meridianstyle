@@ -407,7 +407,7 @@ public class QuizService {
                 course.getCategory().getAudienceGroup(),
                 quiz.isAllowReviewAfterSubmit(),
                 quiz.isAudioControlsEnabled(),
-                quiz.getAccessRules(), false, List.of(), null);
+                quiz.getAccessRules(), false, List.of(), null, quiz.isBlockBrowserFind());
     }
 
     private void applyCreate(Quiz quiz, QuizRequests.CreateQuiz req) {
@@ -443,6 +443,9 @@ public class QuizService {
         }
         if (req.audioControlsEnabled() != null) {
             quiz.setAudioControlsEnabled(req.audioControlsEnabled());
+        }
+        if (req.blockBrowserFind() != null) {
+            quiz.setBlockBrowserFind(req.blockBrowserFind());
         }
         if (req.accessRules() != null) {
             quiz.setAccessRules(accessRuleService.normalize(req.accessRules(),

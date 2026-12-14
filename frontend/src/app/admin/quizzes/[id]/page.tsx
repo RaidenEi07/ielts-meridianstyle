@@ -279,6 +279,7 @@ function QuizSettingsForm({
   const [status, setStatus] = useState(q.status);
   const [allowReview, setAllowReview] = useState(q.allowReviewAfterSubmit);
   const [audioControls, setAudioControls] = useState(q.audioControlsEnabled);
+  const [blockFind, setBlockFind] = useState(Boolean(q.blockBrowserFind));
   const [saving, setSaving] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -296,6 +297,7 @@ function QuizSettingsForm({
     setStatus(q.status);
     setAllowReview(q.allowReviewAfterSubmit);
     setAudioControls(q.audioControlsEnabled);
+    setBlockFind(Boolean(q.blockBrowserFind));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q.id]);
 
@@ -316,6 +318,7 @@ function QuizSettingsForm({
         status,
         allowReviewAfterSubmit: allowReview,
         audioControlsEnabled: audioControls,
+        blockBrowserFind: blockFind,
       });
       setMsg("Đã lưu");
       setTimeout(() => setMsg(null), 2000);
@@ -440,6 +443,15 @@ function QuizSettingsForm({
             onChange={(e) => setAudioControls(e.target.checked)}
           />
           Hiện thanh điều khiển audio (tua/âm lượng) — mặc định ẩn để giữ đúng điều kiện thi thật
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={blockFind}
+            onChange={(e) => setBlockFind(e.target.checked)}
+            data-testid="quiz-block-find"
+          />
+          Chặn tìm kiếm trong trang (Ctrl+F) khi làm bài
         </label>
         {isAcademic && (
           <label className="flex items-center gap-2 text-sm">

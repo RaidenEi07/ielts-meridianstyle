@@ -413,6 +413,23 @@ function QuizPlayerPageInner() {
   const audioFreeControl = Boolean(attempt?.audioControlsEnabled) || result != null;
   const audioResumeFrom = audioSrc && !audioFreeControl ? (savedAudio[audioSrc]?.t ?? 0) : 0;
 
+  // Đề bật "Chặn tìm trong trang": chặn Ctrl/Cmd+F, F3, Ctrl+G khi đang làm bài (xem lại sau khi nộp thì không chặn).
+  // Chỉ chặn được phím tắt — mở ô tìm từ menu trình duyệt thì web không can thiệp được.
+  const blockFind = Boolean(attempt?.blockBrowserFind) && result == null;
+  useEffect(() => {
+    if (!blockFind) return;
+    const onKey = (e: KeyboardEvent) => {
+      const k = e.key.toLowerCase();
+      if (((e.ctrlKey || e.metaKey) && (k === "f" || k === "g")) || e.key === "F3") {
+        e.preventDefault();
+        e.stopPropagation();
+        toast.error("Đề này không cho dùng tìm kiếm trong trang (Ctrl+F).", "block-find");
+      }
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, [blockFind, toast]);
+
   const persistAudio = useCallback(
     (src: string, patch: Partial<SavedAudioProgress[string]>) => {
       const cur = audioProgressRef.current[src] ?? { t: 0 };
@@ -820,7 +837,11 @@ function QuizPlayerPageInner() {
                     taskNumber={step.taskNumber}
                     stem={step.question.stem ?? step.question.name}
                     groupIntro={step.groupIntro}
-                    wordLimit={(step.question.settings as { wordLimit?: number } | null)?.wordLimit ?? 250}
+                    wordLimit={
+                      (step.question.settings as { wordLimit?: number } | null)?.wordLimit ??
+                      // Câu chưa nhập số từ: theo chuẩn IELTS — Task 1 tối thiểu 150 từ, Task 2 trở đi 250 từ.
+                      (step.taskNumber === 1 ? 150 : 250)
+                    }
                     timeLimit={(step.question.settings as { timeLimit?: number } | null)?.timeLimit}
                     value={answers[step.question.quizQuestionId]?.text ?? ""}
                     onChange={(text) => setAnswer(step.question, { text })}

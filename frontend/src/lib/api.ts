@@ -444,6 +444,7 @@ export const quizAdminApi = {
       allowReviewAfterSubmit: boolean;
       audioControlsEnabled: boolean;
       accessRules: AccessRules;
+      blockBrowserFind: boolean;
     }>,
   ) =>
     apiFetch<QuizDetailAdmin>(`/api/admin/quizzes/${id}`, {

@@ -34,13 +34,14 @@ public final class QuizDtos {
             /** Kết quả xét điều kiện (gồm cả điều kiện của buổi học) cho học viên đang xem. */
             boolean locked,
             java.util.List<String> lockReasons,
-            java.time.Instant closesAt) {
+            java.time.Instant closesAt,
+            boolean blockBrowserFind) {
 
         public QuizDto withAccess(com.meridian.access.AccessRuleService.AccessState st) {
             return new QuizDto(id, sectionId, courseId, title, intro, timeLimitSeconds, maxAttempts,
                     shuffleQuestions, antiCheatEnabled, maxViolations, passMark, status, contextId, questionCount,
                     examTemplateCode, audienceGroup, allowReviewAfterSubmit, audioControlsEnabled, null,
-                    st.locked(), st.reasons(), st.closesAt());
+                    st.locked(), st.reasons(), st.closesAt(), blockBrowserFind);
         }
     }
 
