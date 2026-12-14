@@ -349,15 +349,34 @@ function QuizPlayerPageInner() {
 
   // Audio Listening dùng CHUNG cho mọi Part (3 Part cùng 1 file) — 1 <audio> duy nhất, phát liên tục xuyên suốt kể
   // cả khi đổi Part, và KHÔNG cho tạm dừng một khi đã bấm phát (đúng chuẩn thi IELTS CD).
-  const audioSrc = useMemo(() => {
-    const listeningStep = steps.find((s) => s.kind === "listening");
-    return listeningStep?.kind === "listening" ? listeningStep.page.passageAudioUrl : null;
+  // Ngoại lệ: đề mà MỖI Part gắn 1 file audio KHÁC nhau (vd bài luyện tập nhập từ Moodle) → phát file của Part đang
+  // mở; trước đây luôn lấy file của Part nghe đầu tiên nên sang Part khác vẫn nghe/hiện audio Part cũ.
+  const listeningAudioUrls = useMemo(() => {
+    const urls: string[] = [];
+    steps.forEach((s) => {
+      if (s.kind === "listening" && s.page.passageAudioUrl && !urls.includes(s.page.passageAudioUrl)) {
+        urls.push(s.page.passageAudioUrl);
+      }
+    });
+    return urls;
   }, [steps]);
+  const currentStep = steps[stepIndex];
+  const audioSrc =
+    listeningAudioUrls.length > 1
+      ? currentStep?.kind === "listening"
+        ? currentStep.page.passageAudioUrl
+        : null
+      : (listeningAudioUrls[0] ?? null);
   const audioRef = useRef<HTMLAudioElement>(null);
-  const [audioStarted, setAudioStarted] = useState(false);
-  const [audioEnded, setAudioEnded] = useState(false);
+  // Trạng thái đã-phát / đã-hết tính RIÊNG cho từng file audio (đề 1 file chung thì chỉ có 1 file).
+  const [startedAudioSrcs, setStartedAudioSrcs] = useState<string[]>([]);
+  const [endedAudioSrcs, setEndedAudioSrcs] = useState<string[]>([]);
+  const audioStarted = audioSrc != null && startedAudioSrcs.includes(audioSrc);
+  const audioEnded = audioSrc != null && endedAudioSrcs.includes(audioSrc);
   const [audioTransferLeft, setAudioTransferLeft] = useState<number | null>(null);
-  const maxAudioReachedRef = useRef(0);
+  const maxAudioReachedRef = useRef(new Map<string, number>());
+  // Quiz bật "thanh điều khiển audio" (luyện tập): học viên được tự dừng/tua — tắt mọi lớp chặn kiểu thi thật bên dưới.
+  const audioFreeControl = Boolean(attempt?.audioControlsEnabled);
 
   useEffect(() => {
     if (!audioEnded) return;
@@ -369,16 +388,16 @@ function QuizPlayerPageInner() {
   }, [audioEnded]);
 
   const startAudio = useCallback(() => {
-    if (audioStarted) return;
+    if (audioStarted || !audioSrc) return;
     const audio = audioRef.current;
     if (!audio) return;
     audio.play().catch(() => {});
-    setAudioStarted(true);
-  }, [audioStarted]);
+    setStartedAudioSrcs((prev) => (prev.includes(audioSrc) ? prev : [...prev, audioSrc]));
+  }, [audioStarted, audioSrc]);
 
   // Chặn nút "tạm dừng" ở cấp hệ điều hành (Media Session) ngay từ nguồn, để audio không bị ngắt dù chỉ một nhịp.
   useEffect(() => {
-    if (!audioStarted || audioEnded) return;
+    if (audioFreeControl || !audioStarted || audioEnded) return;
     if (typeof navigator === "undefined" || !("mediaSession" in navigator)) return;
     const keepPlaying = () => {
       audioRef.current?.play().catch(() => {});
@@ -397,7 +416,7 @@ function QuizPlayerPageInner() {
         /* ignore */
       }
     };
-  }, [audioStarted, audioEnded]);
+  }, [audioFreeControl, audioStarted, audioEnded]);
 
   // Số thứ tự câu toàn bài (cho navigator) + tra cứu câu -> step chứa nó.
   const orderedSlots = useMemo(() => steps.flatMap(stepSlots), [steps]);
@@ -613,21 +632,23 @@ function QuizPlayerPageInner() {
         controls={attempt.audioControlsEnabled}
         className={attempt.audioControlsEnabled ? "w-full max-w-2xl" : undefined}
         onTimeUpdate={(e) => {
+          if (audioFreeControl) return;
           const t = e.currentTarget.currentTime;
-          if (t > maxAudioReachedRef.current + 1.5) {
-            e.currentTarget.currentTime = maxAudioReachedRef.current;
+          const maxReached = maxAudioReachedRef.current.get(audioSrc) ?? 0;
+          if (t > maxReached + 1.5) {
+            e.currentTarget.currentTime = maxReached;
             return;
           }
-          maxAudioReachedRef.current = Math.max(maxAudioReachedRef.current, t);
+          maxAudioReachedRef.current.set(audioSrc, Math.max(maxReached, t));
         }}
         onPause={(e) => {
           // Lớp dự phòng: nếu audio bị ngắt bởi bất kỳ nguyên nhân nào ngoài ứng dụng trong khi chưa phát hết bài,
           // tự động phát tiếp ngay lập tức thay vì để treo im lặng cho tới hết giờ làm bài.
-          if (audioStarted && !e.currentTarget.ended) {
+          if (!audioFreeControl && audioStarted && !e.currentTarget.ended) {
             e.currentTarget.play().catch(() => {});
           }
         }}
-        onEnded={() => setAudioEnded(true)}
+        onEnded={() => setEndedAudioSrcs((prev) => (prev.includes(audioSrc) ? prev : [...prev, audioSrc]))}
       />
     </div>
   ) : undefined;
@@ -703,7 +724,10 @@ function QuizPlayerPageInner() {
                     onAnswer={setAnswer}
                     onFlag={toggleFlag}
                     onCaptureNote={addNote}
-                    started={result ? true : audioStarted}
+                    started={
+                      result || (listeningAudioUrls.length > 1 && !step.page.passageAudioUrl) ? true : audioStarted
+                    }
+                    freeControl={audioFreeControl}
                     ended={audioEnded}
                     transferLeft={audioTransferLeft}
                     onStart={startAudio}

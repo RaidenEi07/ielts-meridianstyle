@@ -34,6 +34,7 @@ export function ListeningLayout({
   ended,
   transferLeft,
   onStart,
+  freeControl = false,
   review,
 }: {
   page: ExamPage;
@@ -49,6 +50,8 @@ export function ListeningLayout({
   ended: boolean;
   transferLeft: number | null;
   onStart: () => void;
+  /** Quiz bật thanh điều khiển audio — được tự dừng/tua, đổi lời nhắc ở cổng Phát cho đúng. */
+  freeControl?: boolean;
   review?: Map<number, GradedItem>;
 }) {
   const questionsRef = useRef<HTMLDivElement>(null);
@@ -75,8 +78,9 @@ export function ListeningLayout({
             <Headphones className="h-8 w-8 text-muted" />
           </div>
           <p className="max-w-sm text-sm text-muted">
-            Bạn sẽ nghe 1 đoạn audio trong bài thi này. Bạn sẽ không được phép tạm dừng hoặc tua
-            lại audio trong lúc trả lời câu hỏi.
+            {freeControl
+              ? "Bạn sẽ nghe 1 đoạn audio trong phần này. Có thể dùng thanh điều khiển phía trên để tạm dừng hoặc tua audio."
+              : "Bạn sẽ nghe 1 đoạn audio trong bài thi này. Bạn sẽ không được phép tạm dừng hoặc tua lại audio trong lúc trả lời câu hỏi."}
           </p>
           <p className="text-sm text-muted">Để tiếp tục, bấm Phát.</p>
           <button
