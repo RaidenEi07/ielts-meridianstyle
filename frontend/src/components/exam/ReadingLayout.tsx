@@ -1,11 +1,21 @@
 "use client";
 
-import { useMemo, useRef } from "react";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type DragStartEvent,
+} from "@dnd-kit/core";
+import { useMemo, useRef, useState } from "react";
 import { HtmlWithBlanks } from "@/components/HtmlWithBlanks";
 import { headingParagraphMap, injectHeadingMarkers } from "@/lib/matchingHeading";
 import type { ExamPage, GradedItem, PlayerQuestion } from "@/lib/types";
 import { useImperativeHtml } from "./examDom";
 import { cardLabel, isFocusedQuestion } from "./grouping";
+import { HEADING_BANK_ID, HeadingBank, HeadingDragGhost, HeadingSlot } from "./MatchingHeadings";
 import { EmbeddedMatchingInfoCard } from "./QuestionCards";
 import { QuestionList } from "./QuestionList";
 import { ResizableSplit } from "./ResizableSplit";
@@ -93,17 +103,50 @@ export function ReadingLayout({
     ? (answers[embeddedQuestion.quizQuestionId]?.placements ?? {})
     : {};
 
-  function handleSelectHeading(targetLabel: string, itemId: string) {
+  const headingsLocked = !!(embeddedQuestion && review?.get(embeddedQuestion.quizQuestionId));
+  const placedItemIds = new Set(Object.keys(embeddedPlacements));
+  // Tiêu đề đang được BẤM chọn (cách đặt thay cho kéo-thả) — bấm tiếp vào 1 ô để đặt.
+  const [pickedItemId, setPickedItemId] = useState<string | null>(null);
+  const [draggingHtml, setDraggingHtml] = useState<string | null>(null);
+  // distance 4px: bấm (không rê) vẫn là click — để cách "bấm chọn rồi bấm ô" và "bấm ô để bỏ" chạy được.
+  const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 4 } }));
+
+  function placeHeading(itemId: string, targetLabel: string | null) {
     if (!embeddedQuestion) return;
     const next = { ...embeddedPlacements };
     Object.keys(next).forEach((id) => {
-      if (next[id] === targetLabel || id === itemId) delete next[id];
+      if (id === itemId || (targetLabel != null && next[id] === targetLabel)) delete next[id];
     });
-    if (itemId) next[itemId] = targetLabel;
+    if (targetLabel != null) next[itemId] = targetLabel;
     onAnswer(embeddedQuestion, { placements: next });
   }
 
+  function handleDragStart(e: DragStartEvent) {
+    setPickedItemId(null);
+    setDraggingHtml((e.active.data.current?.content as string | undefined) ?? null);
+  }
+
+  function handleDragEnd(e: DragEndEvent) {
+    setDraggingHtml(null);
+    const itemId = e.active.data.current?.itemId as string | undefined;
+    if (!itemId || !e.over) return;
+    const overId = String(e.over.id);
+    if (overId === HEADING_BANK_ID) placeHeading(itemId, null);
+    else if (overId.startsWith("mh-slot-")) placeHeading(itemId, overId.slice("mh-slot-".length));
+  }
+
+  function handleSlotClick(targetLabel: string) {
+    if (pickedItemId) {
+      placeHeading(pickedItemId, targetLabel);
+      setPickedItemId(null);
+      return;
+    }
+    const current = Object.keys(embeddedPlacements).find((id) => embeddedPlacements[id] === targetLabel);
+    if (current) placeHeading(current, null);
+  }
+
   return (
+    <DndContext sensors={sensors} onDragStart={handleDragStart} onDragEnd={handleDragEnd} onDragCancel={() => setDraggingHtml(null)}>
     <ResizableSplit
       testId="reading-split"
       initialLeftPct={52}
@@ -126,39 +169,19 @@ export function ReadingLayout({
                 markerPattern={/\[\[(\d+)\]\]/g}
                 className="prose prose-sm dark:prose-invert max-w-none"
                 renderBlank={(targetLabel) => {
-                  const selectedItemId =
-                    Object.keys(embeddedPlacements).find(
-                      (id) => embeddedPlacements[id] === targetLabel,
-                    ) ?? "";
                   const qid = embeddedQuestion.quizQuestionId;
-                  const num = order.get(`${qid}:dd${targetLabel}`);
-                  const subReview = review?.get(qid);
+                  const itemId = Object.keys(embeddedPlacements).find((id) => embeddedPlacements[id] === targetLabel);
+                  const item = itemId ? (embeddedQuestion.dragItems.find((d) => String(d.id) === itemId) ?? null) : null;
                   return (
-                    <span
-                      id={`blank-${qid}-dd${targetLabel}`}
-                      data-testid={`heading-slot-${qid}-${targetLabel}`}
-                      className="mx-1 inline-flex max-w-full items-center gap-1 align-middle"
-                      style={{ fontFamily: "var(--font-sans)" }}
-                    >
-                      {num != null && (
-                        <span className="inline-grid h-6 min-w-6 place-items-center border border-text px-1 text-xs font-semibold tabular-nums">
-                          {num}
-                        </span>
-                      )}
-                    <select
-                      value={selectedItemId}
-                      disabled={!!subReview}
-                      onChange={(e) => handleSelectHeading(targetLabel, e.target.value)}
-                      className="input inline-block w-auto max-w-[22rem] align-middle text-sm"
-                    >
-                      <option value="">— Chọn tiêu đề —</option>
-                      {embeddedQuestion.dragItems.map((item) => (
-                        <option key={item.id} value={String(item.id)}>
-                          {item.content}
-                        </option>
-                      ))}
-                    </select>
-                    </span>
+                    <HeadingSlot
+                      quizQuestionId={qid}
+                      label={targetLabel}
+                      number={order.get(`${qid}:dd${targetLabel}`)}
+                      item={item}
+                      pendingSelection={pickedItemId != null}
+                      disabled={headingsLocked}
+                      onClick={() => handleSlotClick(targetLabel)}
+                    />
                   );
                 }}
               />
@@ -199,6 +222,15 @@ export function ReadingLayout({
                 focused={isFocusedQuestion(focusedId, embeddedQuestion.quizQuestionId)}
                 onFlag={() => onFlag(embeddedQuestion.quizQuestionId)}
                 review={review?.get(embeddedQuestion.quizQuestionId)}
+                headingBank={
+                  <HeadingBank
+                    items={embeddedQuestion.dragItems}
+                    placedItemIds={placedItemIds}
+                    selectedItemId={pickedItemId}
+                    disabled={headingsLocked}
+                    onSelect={setPickedItemId}
+                  />
+                }
               />
             </div>
           )}
@@ -227,5 +259,7 @@ export function ReadingLayout({
         </div>
       }
     />
+      <DragOverlay dropAnimation={null}>{draggingHtml ? <HeadingDragGhost html={draggingHtml} /> : null}</DragOverlay>
+    </DndContext>
   );
 }

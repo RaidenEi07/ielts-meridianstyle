@@ -335,6 +335,7 @@ export function EmbeddedMatchingInfoCard({
   focused,
   onFlag,
   review,
+  headingBank,
 }: {
   index: number | string;
   question: PlayerQuestion;
@@ -342,6 +343,8 @@ export function EmbeddedMatchingInfoCard({
   focused?: boolean;
   onFlag: () => void;
   review?: GradedItem;
+  /** Danh sách tiêu đề kéo được (ReadingLayout dựng); không truyền = danh sách tĩnh. */
+  headingBank?: React.ReactNode;
 }) {
   return (
     <div
@@ -365,17 +368,17 @@ export function EmbeddedMatchingInfoCard({
           {question.stem?.trim() && (
             <div className="prose prose-sm max-w-none" dangerouslySetInnerHTML={{ __html: question.stem }} />
           )}
-          {question.dragItems.length > 0 && (
-            <div data-testid="heading-list" className="border border-border p-3">
-              <p className="mb-2 font-semibold">List of Headings</p>
-              <ul className="space-y-1">
-                {question.dragItems.map((item) => (
-                  <li key={item.id} className="[&>p]:inline" dangerouslySetInnerHTML={{ __html: item.content }} />
-                ))}
-              </ul>
-            </div>
-          )}
-          <p className="text-xs text-muted">Chọn tiêu đề cho từng đoạn bằng ô chọn ở đầu đoạn trong bài đọc bên trái.</p>
+          {headingBank ??
+            (question.dragItems.length > 0 && (
+              <div data-testid="heading-list" className="border border-border p-3">
+                <p className="mb-2 font-semibold">List of Headings</p>
+                <ul className="space-y-1">
+                  {question.dragItems.map((item) => (
+                    <li key={item.id} className="[&>p]:inline" dangerouslySetInnerHTML={{ __html: item.content }} />
+                  ))}
+                </ul>
+              </div>
+            ))}
         </div>
         {review && <ReviewStatusBadge review={review} />}
         <button
