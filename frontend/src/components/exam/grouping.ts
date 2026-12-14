@@ -37,7 +37,8 @@ export interface Slot {
 export type Step =
   | { kind: "reading"; key: string; label: string; page: ExamPage; questions: PlayerQuestion[] }
   | { kind: "listening"; key: string; label: string; page: ExamPage; questions: PlayerQuestion[] }
-  | { kind: "standalone"; key: string; label: string; questions: PlayerQuestion[] }
+  /** page có giá trị = 1 Part không gắn passage đọc/nghe; không có = các câu không thuộc Part nào. */
+  | { kind: "standalone"; key: string; label: string; questions: PlayerQuestion[]; page?: ExamPage }
   | {
       kind: "essay";
       key: string;

@@ -24,7 +24,7 @@ import {
 import type { Note } from "@/components/exam/Selection";
 import { ApiError, quizApi } from "@/lib/api";
 import { playCorrectSound, playIncorrectSound } from "@/lib/kidsFeedback";
-import type { AttemptPlayer, AttemptResult, GradedItem, PlayerQuestion } from "@/lib/types";
+import type { AttemptPlayer, AttemptResult, ExamPage, GradedItem, PlayerQuestion } from "@/lib/types";
 import { useAuthStore } from "@/store/auth";
 import { useToast } from "@/store/toast";
 
@@ -275,39 +275,56 @@ function QuizPlayerPageInner() {
     if (!attempt) return [];
     const orderIndex = new Map<number, number>();
     attempt.questions.forEach((q, i) => orderIndex.set(q.quizQuestionId, i));
+    // Sắp các "trang" theo Part (pageNumber) trước, rồi theo vị trí câu trong attempt.questions — attempt.questions
+    // đến theo sort_order TRỘN giữa các Part (sort_order đếm lại từ 0 trong mỗi Part) nên vị trí thôi không đủ.
+    // Câu/Essay không thuộc Part nào xếp cuối. Khớp thứ tự đánh số "Câu N" của backend (AttemptService).
+    const pageNumberOf = new Map<number, number>();
+    attempt.pages.forEach((p) => pageNumberOf.set(p.id, p.pageNumber));
+    const partOf = (pageId: number | null | undefined) =>
+      pageId != null && pageNumberOf.has(pageId) ? pageNumberOf.get(pageId)! : Infinity;
     const positionOf = (qs: PlayerQuestion[]) =>
       Math.min(...qs.map((q) => orderIndex.get(q.quizQuestionId) ?? Infinity));
 
-    const passagePages = attempt.pages
-      .filter((p) => p.passageKind === "READING" || p.passageKind === "LISTENING")
-      .sort((a, b) => a.pageNumber - b.pageNumber);
-    const passagePageIds = new Set(passagePages.map((p) => p.id));
+    const isPassagePage = (p: ExamPage) => p.passageKind === "READING" || p.passageKind === "LISTENING";
     const questionsForPage = (pageId: number) =>
       attempt.questions.filter((q) => q.pageId === pageId && !isExamTaskEssay(q));
     // Chỉ Essay "thi thật" mới tách thành Writing Task; khung gõ tự do (examTask=false) ở lại trong Part của nó.
     const essayQuestions = attempt.questions.filter(isExamTaskEssay);
-    const standalone = attempt.questions.filter(
-      (q) => !isExamTaskEssay(q) && !(q.pageId != null && passagePageIds.has(q.pageId)),
-    );
+    const noPart = attempt.questions.filter((q) => !isExamTaskEssay(q) && partOf(q.pageId) === Infinity);
 
-    const positioned: { step: Step; position: number }[] = [];
-    passagePages.forEach((page) => {
-      const pageQuestions = questionsForPage(page.id);
-      positioned.push({
-        step: {
-          kind: page.passageKind === "LISTENING" ? "listening" : "reading",
-          key: `page-${page.id}`,
-          label: page.partLabel ?? `Part ${page.pageNumber}`,
-          page,
-          questions: pageQuestions,
-        },
-        position: positionOf(pageQuestions),
+    const positioned: { step: Step; part: number; position: number }[] = [];
+    [...attempt.pages]
+      .sort((a, b) => a.pageNumber - b.pageNumber)
+      .forEach((page) => {
+        const pageQuestions = questionsForPage(page.id);
+        const label = page.partLabel ?? `Part ${page.pageNumber}`;
+        if (isPassagePage(page)) {
+          positioned.push({
+            step: {
+              kind: page.passageKind === "LISTENING" ? "listening" : "reading",
+              key: `page-${page.id}`,
+              label,
+              page,
+              questions: pageQuestions,
+            },
+            part: page.pageNumber,
+            position: positionOf(pageQuestions),
+          });
+        } else if (pageQuestions.length > 0) {
+          // Part không gắn passage (đề chưa gắn audio/bài đọc, bài tập thường) vẫn là 1 trang riêng đúng như admin
+          // chia — trước đây mọi Part kiểu này bị dồn chung vào 1 trang "Câu hỏi khác".
+          positioned.push({
+            step: { kind: "standalone", key: `page-${page.id}`, label, page, questions: pageQuestions },
+            part: page.pageNumber,
+            position: positionOf(pageQuestions),
+          });
+        }
       });
-    });
-    if (standalone.length > 0) {
+    if (noPart.length > 0) {
       positioned.push({
-        step: { kind: "standalone", key: "standalone", label: "Câu hỏi khác", questions: standalone },
-        position: positionOf(standalone),
+        step: { kind: "standalone", key: "standalone", label: "Câu hỏi khác", questions: noPart },
+        part: Infinity,
+        position: positionOf(noPart),
       });
     }
     const essayIntros = essayGroupIntros(attempt.questions);
@@ -321,11 +338,12 @@ function QuizPlayerPageInner() {
           taskNumber: i + 1,
           groupIntro: essayIntros.get(q.quizQuestionId) ?? null,
         },
+        part: partOf(q.pageId),
         position: orderIndex.get(q.quizQuestionId) ?? Infinity,
       });
     });
 
-    positioned.sort((a, b) => a.position - b.position);
+    positioned.sort((a, b) => a.part - b.part || a.position - b.position);
     return positioned.map((p) => p.step);
   }, [attempt]);
 
@@ -539,13 +557,13 @@ function QuizPlayerPageInner() {
   // (Tính thẳng, không useMemo: đoạn này nằm SAU các return sớm phía trên, hook ở đây sẽ đổi thứ tự hook.)
   let partNo = 0;
   const shortLabels = steps.map((s) => {
-    if (s.kind === "reading" || s.kind === "listening") return `Part ${++partNo}`;
+    if (s.kind === "reading" || s.kind === "listening" || (s.kind === "standalone" && s.page)) return `Part ${++partNo}`;
     if (s.kind === "essay") return `Task ${s.taskNumber}`;
     return s.label;
   });
   const customPartLabel =
-    activeStep && (activeStep.kind === "reading" || activeStep.kind === "listening") &&
-    activeStep.page.partLabel && !/^part\s*\d+$/i.test(activeStep.page.partLabel.trim())
+    activeStep && (activeStep.kind === "reading" || activeStep.kind === "listening" || activeStep.kind === "standalone") &&
+    activeStep.page?.partLabel && !/^part\s*\d+$/i.test(activeStep.page.partLabel.trim())
       ? activeStep.page.partLabel
       : null;
   const partInstruction =

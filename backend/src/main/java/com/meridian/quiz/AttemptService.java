@@ -423,27 +423,24 @@ public class AttemptService {
         // phản ánh đúng thứ tự thật. ESSAY không tính (hiện riêng "Writing
         // Task N", xem slotCount()). Mỗi ô trống Cloze/nhãn kéo-thả/hàng
         // lưới/đáp-án-đúng-nhiều-trong-MC chiếm 1 số riêng, cộng dồn.
-        Set<Long> passagePageIds = new java.util.LinkedHashSet<>();
+        // Mỗi Part (trang) là 1 "trang" riêng trên màn làm bài theo đúng thứ tự Part — CÓ hay KHÔNG gắn passage
+        // (trước đây Part không gắn passage bị gộp hết vào "Câu hỏi khác"). Câu không thuộc Part nào đứng cuối.
+        Set<Long> pageIdsInOrder = new java.util.LinkedHashSet<>();
         for (QuizPage pg : pageRepository.findByQuizIdOrderByPageNumberAsc(attempt.getQuiz().getId())) {
-            if (pg.getPassageId() == null) continue;
-            Passage p = passageRepository.findById(pg.getPassageId()).orElse(null);
-            if (p != null && (p.getKind() == com.meridian.question.PassageKind.READING
-                    || p.getKind() == com.meridian.question.PassageKind.LISTENING)) {
-                passagePageIds.add(pg.getId());
-            }
+            pageIdsInOrder.add(pg.getId());
         }
         Map<Long, List<QuizQuestion>> byPageId = new LinkedHashMap<>();
         List<QuizQuestion> standalone = new ArrayList<>();
         for (QuizQuestion qq : quizQuestions) {
             if ("ESSAY".equals(detailByQuizQuestionId.get(qq.getId()).type())) continue;
-            if (qq.getPageId() != null && passagePageIds.contains(qq.getPageId())) {
+            if (qq.getPageId() != null && pageIdsInOrder.contains(qq.getPageId())) {
                 byPageId.computeIfAbsent(qq.getPageId(), k -> new ArrayList<>()).add(qq);
             } else {
                 standalone.add(qq);
             }
         }
         List<QuizQuestion> orderedForNumbering = new ArrayList<>();
-        for (Long pageId : passagePageIds) {
+        for (Long pageId : pageIdsInOrder) {
             orderedForNumbering.addAll(byPageId.getOrDefault(pageId, List.of()));
         }
         orderedForNumbering.addAll(standalone);
