@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { Check, CheckCircle2, ChevronDown, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NotEnrolledNotice } from "@/components/NotEnrolledNotice";
+import { QuizDoneBadge, QuizLastAttemptLine, quizAction, useMyQuizAttempts } from "@/components/QuizAttemptStatus";
 import { SiteHeader } from "@/components/SiteHeader";
 import { VocabPracticeList } from "@/components/VocabPracticeList";
 import { ApiError, authApi, catalogApi, quizApi } from "@/lib/api";
@@ -44,6 +45,7 @@ export default function CourseDetailPage() {
   }, [pendingScrollSectionId, showAllSections]);
 
   const canAccessContent = course?.canAccessContent === true;
+  const myAttempts = useMyQuizAttempts(hydrated ? accessToken : null, canAccessContent);
   useEffect(() => {
     if (!hydrated || !accessToken || !canAccessContent) return;
     quizApi.courseQuizzes(courseId, accessToken).then(setQuizzes).catch(() => {});
@@ -298,10 +300,17 @@ export default function CourseDetailPage() {
                                         <p className="mb-2 text-sm text-red">{quizError}</p>
                                       )}
                                       <ul className="space-y-2">
-                                        {sectionQuizzes.map((q) => (
+                                        {sectionQuizzes.map((q) => {
+                                          const info = myAttempts?.get(q.id);
+                                          const action = quizAction(q, info);
+                                          const exhausted = action.kind === "exhausted";
+                                          return (
                                           <li
                                             key={q.id}
-                                            className="flex items-center gap-3 rounded-card border border-border bg-bg px-4 py-3"
+                                            data-testid={`course-quiz-${q.id}`}
+                                            className={`flex items-center gap-3 rounded-card border bg-bg px-4 py-3 ${
+                                              info?.lastFinished ? "border-green/40" : "border-border"
+                                            }`}
                                           >
                                             <div className="flex-1">
                                               <div className="flex items-center gap-2">
@@ -325,6 +334,7 @@ export default function CourseDetailPage() {
                                                     <Lock className="h-3.5 w-3.5" />
                                                   </span>
                                                 )}
+                                                <QuizDoneBadge info={info} />
                                               </div>
                                               <p className="text-xs text-muted">
                                                 {q.questionCount} câu
@@ -333,17 +343,25 @@ export default function CourseDetailPage() {
                                                   : ""}
                                                 {q.maxAttempts > 0 ? ` · tối đa ${q.maxAttempts} lượt` : ""}
                                               </p>
+                                              <QuizLastAttemptLine info={info} quiz={q} />
                                             </div>
                                             <button
                                               type="button"
+                                              data-testid={`course-quiz-action-${q.id}`}
                                               onClick={() => startQuiz(q.id)}
-                                              disabled={startingQuiz === q.id}
-                                              className="rounded-lg bg-primary-fill px-4 py-2 text-sm font-semibold text-white transition-opacity hover:opacity-90 disabled:opacity-60"
+                                              disabled={startingQuiz === q.id || exhausted}
+                                              title={exhausted ? "Bạn đã dùng hết số lượt làm bài của đề này" : undefined}
+                                              className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-opacity ${
+                                                exhausted
+                                                  ? "cursor-not-allowed bg-soft text-faint"
+                                                  : "bg-primary-fill text-white hover:opacity-90 disabled:opacity-60"
+                                              }`}
                                             >
-                                              {startingQuiz === q.id ? "Đang mở…" : "Làm bài →"}
+                                              {startingQuiz === q.id ? "Đang mở…" : action.label}
                                             </button>
                                           </li>
-                                        ))}
+                                          );
+                                        })}
                                       </ul>
                                     </>
                                   )}

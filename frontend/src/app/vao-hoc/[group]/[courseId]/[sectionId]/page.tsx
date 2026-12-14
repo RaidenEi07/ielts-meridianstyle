@@ -7,6 +7,7 @@ import { Check } from "lucide-react";
 import { DubbingEntryLink } from "@/components/DubbingEntryLink";
 import { HomeworkMaterialsList } from "@/components/HomeworkMaterialsList";
 import { LessonVideoPlayer } from "@/components/LessonVideoPlayer";
+import { QuizDoneBadge, QuizLastAttemptLine, quizAction, useMyQuizAttempts } from "@/components/QuizAttemptStatus";
 import { NotEnrolledNotice } from "@/components/NotEnrolledNotice";
 import { KidsVoiceRecorder } from "@/components/kids/KidsVoiceRecorder";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -40,6 +41,7 @@ export default function VaoHocLessonPage() {
 
   // Chỉ người đã được ghi danh (hoặc phụ trách khóa) mới tải nội dung buổi học.
   const canAccess = course?.canAccessContent === true;
+  const myAttempts = useMyQuizAttempts(hydrated ? accessToken : null, canAccess);
 
   useEffect(() => {
     if (!hydrated || !accessToken || !canAccess || !Number.isFinite(courseId)) return;
@@ -229,11 +231,19 @@ export default function VaoHocLessonPage() {
                 Trả lời hết câu hỏi trong video để mở bài luyện tập.
               </p>
             )}
-            {quizzes.map((q) => (
+            {quizzes.map((q) => {
+              const info = myAttempts?.get(q.id);
+              const action = quizAction(q, info);
+              const exhausted = action.kind === "exhausted";
+              return (
               <div
                 key={q.id}
-                className="flex items-center justify-between rounded-lg border border-border bg-surface p-4"
+                data-testid={`section-quiz-${q.id}`}
+                className={`flex items-center justify-between gap-3 rounded-lg border bg-surface p-4 ${
+                  info?.lastFinished ? "border-green/40" : "border-border"
+                }`}
               >
+                <div className="min-w-0">
                 <span className="font-medium">
                   {q.title}
                   {q.status === "DRAFT" && (
@@ -245,17 +255,27 @@ export default function VaoHocLessonPage() {
                       Bản nháp
                     </span>
                   )}
+                  <span className="ml-2 align-middle">
+                    <QuizDoneBadge info={info} />
+                  </span>
                 </span>
+                <QuizLastAttemptLine info={info} quiz={q} />
+                </div>
                 <button
                   type="button"
+                  data-testid={`section-quiz-action-${q.id}`}
                   onClick={() => startQuiz(q.id)}
-                  disabled={starting === q.id || !allCheckpointsAnswered}
-                  className="rounded-lg bg-accent-fill px-5 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                  disabled={starting === q.id || !allCheckpointsAnswered || exhausted}
+                  title={exhausted ? "Bạn đã dùng hết số lượt làm bài của đề này" : undefined}
+                  className={`shrink-0 rounded-lg px-5 py-2 text-sm font-semibold ${
+                    exhausted ? "cursor-not-allowed bg-soft text-faint" : "bg-accent-fill text-white disabled:opacity-60"
+                  }`}
                 >
-                  {starting === q.id ? "Đang mở…" : "Luyện tập"}
+                  {starting === q.id ? "Đang mở…" : action.kind === "start" ? "Luyện tập" : action.label}
                 </button>
               </div>
-            ))}
+              );
+            })}
           </div>
         )}
 
