@@ -113,6 +113,41 @@ export interface Section {
   subtitleUrl: string | null;
   shortDescription: string | null;
   hidden: boolean;
+  /** Điều kiện mở/khóa — chỉ có khi người xem sửa được khóa. */
+  accessRules?: AccessRules | null;
+  /** Kết quả xét điều kiện cho học viên đang xem. */
+  locked?: boolean;
+  lockReasons?: string[];
+  closesAt?: string | null;
+}
+
+/** Điều kiện mở/khóa buổi học / bài quiz (giống "Restrict access" của Moodle). */
+export type AccessMatch = "ALL" | "ANY";
+export type AccessUserField = "EMAIL" | "USERNAME" | "FULL_NAME" | "CLASS";
+export type AccessUserOp =
+  | "CONTAINS"
+  | "NOT_CONTAINS"
+  | "EQUALS"
+  | "NOT_EQUALS"
+  | "STARTS_WITH"
+  | "ENDS_WITH";
+export type AccessCondition =
+  | { type: "DATE_FROM"; at: string }
+  | { type: "DATE_UNTIL"; at: string }
+  | {
+      type: "SCORE";
+      quizId: number;
+      min?: string | null;
+      max?: string | null;
+      unit: "POINTS" | "PERCENT";
+    }
+  | { type: "QUIZ_DONE"; quizId: number }
+  | { type: "USER"; field: AccessUserField; op: AccessUserOp; value: string }
+  | { type: "GROUP"; match: AccessMatch; conditions: AccessCondition[] };
+export interface AccessRules {
+  match: AccessMatch;
+  hideWhenLocked?: boolean;
+  conditions: AccessCondition[];
 }
 
 export interface VideoCheckpoint {
@@ -332,6 +367,12 @@ export interface QuizSummary {
   audienceGroup: CourseAudienceGroup;
   allowReviewAfterSubmit: boolean;
   audioControlsEnabled: boolean;
+  /** Điều kiện mở/khóa — chỉ có khi người xem sửa được khóa. */
+  accessRules?: AccessRules | null;
+  /** Kết quả xét điều kiện (gồm cả điều kiện của buổi) cho học viên đang xem. */
+  locked?: boolean;
+  lockReasons?: string[];
+  closesAt?: string | null;
 }
 
 // ---- Quiz management (admin/teacher) ----

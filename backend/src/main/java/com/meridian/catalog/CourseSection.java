@@ -51,6 +51,11 @@ public class CourseSection {
     @Column(nullable = false)
     private boolean hidden = false;
 
+    /** Điều kiện mở/khóa (JSON, xem AccessRuleService); null = không giới hạn. */
+    @org.hibernate.annotations.JdbcTypeCode(org.hibernate.type.SqlTypes.JSON)
+    @Column(name = "access_rules", columnDefinition = "jsonb")
+    private String accessRules;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 

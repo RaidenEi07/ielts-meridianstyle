@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { CheckCircle2 } from "lucide-react";
+import { CheckCircle2, Clock, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { quizApi } from "@/lib/api";
 import type { MyAttemptSummary, QuizSummary } from "@/lib/types";
@@ -99,11 +99,11 @@ function fmtScore(n: number | null): string {
   return Number.isInteger(n) ? String(n) : String(Math.round(n * 100) / 100);
 }
 
-export type QuizActionKind = "start" | "resume" | "retake" | "exhausted";
+export type QuizActionKind = "start" | "resume" | "retake" | "exhausted" | "locked";
 
 /** Nút nên hiện cho đề này: làm lần đầu, làm tiếp lượt dở, làm lại, hay đã hết lượt (xám). */
 export function quizAction(
-  quiz: Pick<QuizSummary, "maxAttempts">,
+  quiz: Pick<QuizSummary, "maxAttempts" | "locked">,
   info: QuizAttemptInfo | undefined,
 ): {
   kind: QuizActionKind;
@@ -112,6 +112,15 @@ export function quizAction(
   remaining: number | null;
 } {
   const limited = quiz.maxAttempts > 0;
+  // Lượt đang làm dở vẫn được làm tiếp kể cả khi bài vừa bị khóa (server cũng cho) — xét trước điều kiện khóa.
+  if (info?.latest.status === "IN_PROGRESS") {
+    return {
+      kind: "resume",
+      label: "Làm tiếp →",
+      remaining: limited ? quiz.maxAttempts - info.used : null,
+    };
+  }
+  if (quiz.locked) return { kind: "locked", label: "Đang khóa", remaining: null };
   if (!info)
     return {
       kind: "start",
@@ -196,6 +205,54 @@ export function QuizLastAttemptLine({
           </Link>
         </>
       )}
+    </p>
+  );
+}
+
+function fmtDateTime(iso: string): string {
+  const d = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${pad(d.getDate())}/${pad(d.getMonth() + 1)}/${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+/**
+ * Lý do bài / buổi đang khóa theo điều kiện mở (thời gian, điểm bài trước, email/lớp…) và hạn đóng nếu có.
+ * Không hiện gì khi không khóa và không có hạn đóng.
+ */
+export function AccessLockNotice({
+  locked,
+  reasons,
+  closesAt,
+  testid,
+}: {
+  locked?: boolean;
+  reasons?: string[];
+  closesAt?: string | null;
+  testid?: string;
+}) {
+  // Mốc "bây giờ" cố định lúc hiện (render phải thuần — không gọi Date.now() trực tiếp).
+  const [now] = useState(() => Date.now());
+  if (locked) {
+    return (
+      <div data-testid={testid ?? "AccessLockNotice"} className="mt-1 space-y-0.5 text-xs text-muted">
+        {(reasons?.length ? reasons : ["Chưa đủ điều kiện mở"]).map((r, i) => (
+          <p key={i} className="flex items-start gap-1.5">
+            <Lock className="mt-0.5 h-3 w-3 shrink-0" aria-hidden />
+            <span>{r}</span>
+          </p>
+        ))}
+      </div>
+    );
+  }
+  if (!closesAt) return null;
+  const soon = new Date(closesAt).getTime() - now < 24 * 3600 * 1000;
+  return (
+    <p
+      data-testid={testid ?? "AccessLockNotice"}
+      className={`mt-1 flex items-center gap-1.5 text-xs ${soon ? "font-semibold text-red" : "text-muted"}`}
+    >
+      <Clock className="h-3 w-3 shrink-0" aria-hidden />
+      Hạn chót: {fmtDateTime(closesAt)}
     </p>
   );
 }

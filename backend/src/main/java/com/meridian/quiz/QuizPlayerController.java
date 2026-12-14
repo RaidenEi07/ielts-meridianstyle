@@ -29,9 +29,12 @@ public class QuizPlayerController {
     private final AttemptService attemptService;
     private final CurrentUserProvider currentUser;
     private final CourseAccessGuard accessGuard;
+    private final com.meridian.access.AccessRuleService accessRules;
 
     public QuizPlayerController(QuizService quizService, AttemptService attemptService,
-            CurrentUserProvider currentUser, CourseAccessGuard accessGuard) {
+            CurrentUserProvider currentUser, CourseAccessGuard accessGuard,
+            com.meridian.access.AccessRuleService accessRules) {
+        this.accessRules = accessRules;
         this.accessGuard = accessGuard;
         this.quizService = quizService;
         this.attemptService = attemptService;
@@ -48,7 +51,15 @@ public class QuizPlayerController {
         accessGuard.requireCourseAccess(uid, courseId);
         // Người sửa được khóa xem trang học viên ("Xem như học viên") thấy cả quiz nháp + buổi đang ẩn — không thì
         // khóa đang soạn (mọi quiz còn DRAFT) hiện toàn buổi trống, không xem trước được gì.
-        return quizService.listForCourse(courseId, accessGuard.canManage(uid, courseId));
+        if (accessGuard.canManage(uid, courseId)) {
+            return quizService.listForCourse(courseId, true);
+        }
+        // Giáo viên / quản lý (không sửa khóa): thấy mọi bài đã xuất bản, không bị điều kiện mở/khóa chặn.
+        if (accessGuard.isStaff(uid, courseId)) {
+            return quizService.listForCourse(courseId, false).stream()
+                    .map(q -> q.withAccess(com.meridian.access.AccessRuleService.AccessState.OPEN)).toList();
+        }
+        return quizService.listForStudent(courseId, accessRules.forUser(uid));
     }
 
     @PostMapping("/api/quizzes/{quizId}/attempts")

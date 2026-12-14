@@ -43,7 +43,8 @@ class CatalogServiceVisibilityTest {
                 mock(QuizRepository.class),
                 mock(ContextService.class),
                 permissionService,
-                mock(ObjectMapper.class));
+                mock(ObjectMapper.class),
+                mock(com.meridian.access.AccessRuleService.class));
     }
 
     private Course course(CourseStatus status) {

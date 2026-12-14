@@ -63,6 +63,8 @@ public class AttemptService {
     private final LessonProgressService lessonProgressService;
     private final ObjectMapper json;
 
+    private final com.meridian.access.AccessRuleService accessRuleService;
+
     public AttemptService(QuizRepository quizRepository,
             QuizQuestionRepository quizQuestionRepository,
             QuizAttemptRepository attemptRepository,
@@ -72,7 +74,8 @@ public class AttemptService {
             GradingService gradingService, PermissionService permissionService,
             ContextService contextService, EnrollmentRepository enrollmentRepository,
             LessonProgressService lessonProgressService,
-            ObjectMapper json) {
+            ObjectMapper json, com.meridian.access.AccessRuleService accessRuleService) {
+        this.accessRuleService = accessRuleService;
         this.quizRepository = quizRepository;
         this.quizQuestionRepository = quizQuestionRepository;
         this.attemptRepository = attemptRepository;
@@ -105,11 +108,16 @@ public class AttemptService {
 
         List<QuizAttempt> attempts =
                 attemptRepository.findByQuizIdAndUserIdOrderByAttemptNumberDesc(quizId, uid);
+        // Lượt dở đã quá giờ vừa được tự nộp ở đây: nếu sau đó lại bị chặn (hết lượt / bài đã khóa) thì trả lượt vừa
+        // nộp (trang làm bài tự chuyển sang kết quả) thay vì ném lỗi — ném lỗi sẽ rollback luôn việc tự nộp, lượt kẹt
+        // ở "đang làm" mãi.
+        QuizAttempt justFinalized = null;
         if (!attempts.isEmpty()) {
             QuizAttempt latest = attempts.get(0);
             if (latest.getStatus() == AttemptStatus.IN_PROGRESS) {
                 if (isExpired(latest)) {
                     finalizeAttempt(latest);
+                    justFinalized = latest;
                 } else {
                     return playerView(quiz, latest);
                 }
@@ -117,7 +125,24 @@ public class AttemptService {
         }
         int used = attempts.size();
         if (quiz.getMaxAttempts() > 0 && used >= quiz.getMaxAttempts()) {
+            if (justFinalized != null) {
+                return playerView(quiz, justFinalized);
+            }
             throw ApiException.conflict("Bạn đã hết lượt làm bài");
+        }
+        // Điều kiện mở/khóa của buổi + bài (thời gian, điểm bài trước, email/lớp…). Lượt đang làm dở vẫn làm tiếp
+        // được (xử lý ở trên); lượt mới bị chặn. Người phụ trách khóa luôn được làm (xem trước / kiểm tra).
+        Instant closesAt = null;
+        if (!isCourseStaff(uid, quiz)) {
+            var ev = accessRuleService.forUser(uid);
+            var st = ev.evaluate(quiz.getSection().getAccessRules()).and(ev.evaluate(quiz.getAccessRules()));
+            if (st.locked()) {
+                if (justFinalized != null) {
+                    return playerView(quiz, justFinalized);
+                }
+                throw ApiException.forbidden("Bài này đang khóa: " + String.join("; ", st.reasons()));
+            }
+            closesAt = st.closesAt();
         }
 
         QuizAttempt attempt = new QuizAttempt();
@@ -128,6 +153,10 @@ public class AttemptService {
         Instant now = Instant.now();
         if (quiz.getTimeLimitSeconds() != null) {
             attempt.setDeadlineAt(now.plusSeconds(quiz.getTimeLimitSeconds()));
+        }
+        // Bài có giờ đóng: lượt làm tự nộp đúng lúc đóng, kể cả khi thời gian làm bài còn dư.
+        if (closesAt != null && (attempt.getDeadlineAt() == null || closesAt.isBefore(attempt.getDeadlineAt()))) {
+            attempt.setDeadlineAt(closesAt);
         }
         attempt.setMaxScore(totalMarks(quizId));
         attempt = attemptRepository.save(attempt);
@@ -604,6 +633,12 @@ public class AttemptService {
         return quizQuestionRepository.findByQuizIdOrderBySortOrderAscIdAsc(quizId).stream()
                 .map(QuizQuestion::getMark)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private boolean isCourseStaff(UUID uid, Quiz quiz) {
+        Long ctx = ctxId(quiz.getContext());
+        return permissionService.hasCapability(uid, "course:manage", ctx)
+                || permissionService.hasCapability(uid, "report:viewlive", ctx);
     }
 
     private boolean isExpired(QuizAttempt a) {

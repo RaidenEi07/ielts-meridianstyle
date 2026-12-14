@@ -294,7 +294,7 @@ public class CourseImportService {
             Long sectionId;
             if (matchedSection != null) {
                 catalogService.updateSection(actorId, matchedSection.getId(), new CourseRequests.UpdateSection(
-                        sb.title(), sb.sortOrder(), sb.videoUrl(), sb.subtitleUrl(), sb.shortDescription(), null));
+                        sb.title(), sb.sortOrder(), sb.videoUrl(), sb.subtitleUrl(), sb.shortDescription(), null, null));
                 sectionId = matchedSection.getId();
                 sectionsReused++;
             } else {
@@ -314,7 +314,7 @@ public class CourseImportService {
                     quizService.updateQuiz(actorId, matchedQuiz.getId(), new QuizRequests.UpdateQuiz(
                             qb.title(), qb.intro(), qb.timeLimitSeconds(), qb.maxAttempts(),
                             qb.shuffleQuestions(), qb.antiCheatEnabled(), qb.maxViolations(),
-                            qb.passMark(), qb.status(), null, null));
+                            qb.passMark(), qb.status(), null, null, null));
                     quizId = matchedQuiz.getId();
                     quizzesReused++;
                 } else {

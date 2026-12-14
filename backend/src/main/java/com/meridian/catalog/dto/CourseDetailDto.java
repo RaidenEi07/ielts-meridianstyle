@@ -59,6 +59,12 @@ public record CourseDetailDto(
                 prerequisites, canAccessContent);
     }
 
+    public CourseDetailDto withSections(List<SectionDto> newSections) {
+        return new CourseDetailDto(id, title, shortname, summary, status, coverImageUrl, price, categoryId,
+                categoryName, audienceGroup, examTemplateCode, contextId, enrolledCount, newSections,
+                descriptionHtml, objectives, prerequisites, canAccessContent);
+    }
+
     public CourseDetailDto outlineOnly() {
         return new CourseDetailDto(id, title, shortname, summary, status, coverImageUrl, price, categoryId,
                 categoryName, audienceGroup, examTemplateCode, contextId, enrolledCount,

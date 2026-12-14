@@ -15,6 +15,7 @@ import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable"
 import { FileText, PenLine, Trash2 } from "lucide-react";
 import { useEffect, useState, type ReactNode } from "react";
 import { PageHeader } from "@/components/PageHeader";
+import { AccessRulesEditor } from "@/components/AccessRulesEditor";
 import { RichTextEditor } from "@/components/RichTextEditor";
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { SortableRow } from "@/components/SortableRow";
@@ -475,6 +476,19 @@ function QuizSettingsForm({
           {msg && <span className="text-sm text-green">{msg}</span>}
         </div>
       </form>
+      <div className="mt-4">
+        <AccessRulesEditor
+          token={token}
+          courseId={q.courseId}
+          kind="quiz"
+          value={q.accessRules}
+          excludeQuizId={q.id}
+          onSave={async (rules) => {
+            await quizAdminApi.update(token, q.id, { accessRules: rules });
+            onSaved();
+          }}
+        />
+      </div>
     </section>
   );
 }

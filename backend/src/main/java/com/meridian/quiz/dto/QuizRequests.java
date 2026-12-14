@@ -37,7 +37,9 @@ public final class QuizRequests {
             BigDecimal passMark,
             String status,
             Boolean allowReviewAfterSubmit,
-            Boolean audioControlsEnabled) {
+            Boolean audioControlsEnabled,
+            /** null = giữ nguyên; {"conditions":[]} = bỏ mọi điều kiện mở/khóa. */
+            tools.jackson.databind.JsonNode accessRules) {
     }
 
     public record ImportQuestions(

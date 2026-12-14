@@ -46,8 +46,9 @@ public final class CourseRequests {
             Boolean hidden) {
     }
 
+    /** accessRules: null = giữ nguyên; {"conditions":[]} = bỏ mọi điều kiện mở/khóa. */
     public record UpdateSection(String title, Integer sortOrder, String videoUrl, String subtitleUrl,
-            String shortDescription, Boolean hidden) {
+            String shortDescription, Boolean hidden, tools.jackson.databind.JsonNode accessRules) {
     }
 
     public record ReorderSections(@NotEmpty(message = "sectionIds không được rỗng") List<Long> sectionIds) {

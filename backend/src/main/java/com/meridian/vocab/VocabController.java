@@ -23,9 +23,11 @@ public class VocabController {
     private final VocabService vocabService;
     private final VocabRecordingService recordingService;
     private final CurrentUserProvider currentUser;
+    private final com.meridian.catalog.CourseAccessGuard accessGuard;
 
     public VocabController(VocabService vocabService, VocabRecordingService recordingService,
-            CurrentUserProvider currentUser) {
+            CurrentUserProvider currentUser, com.meridian.catalog.CourseAccessGuard accessGuard) {
+        this.accessGuard = accessGuard;
         this.vocabService = vocabService;
         this.recordingService = recordingService;
         this.currentUser = currentUser;
@@ -33,6 +35,8 @@ public class VocabController {
 
     @GetMapping("/sections/{sectionId}")
     public List<VocabSetSummaryDto> listSets(@PathVariable Long sectionId) {
+        // Ghi danh + điều kiện mở/khóa của buổi (buổi đang khóa thì không lấy được bộ thẻ).
+        accessGuard.requireSectionAccess(currentUser.require().id(), sectionId);
         return vocabService.listSetsForSection(currentUser.require().id(), sectionId);
     }
 

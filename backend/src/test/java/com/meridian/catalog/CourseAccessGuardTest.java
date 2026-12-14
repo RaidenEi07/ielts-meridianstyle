@@ -45,7 +45,7 @@ class CourseAccessGuardTest {
     @BeforeEach
     void setUp() {
         guard = new CourseAccessGuard(enrollmentRepository, courseRepository, sectionRepository,
-                permissionService, contextService);
+                permissionService, contextService, org.mockito.Mockito.mock(com.meridian.access.AccessRuleService.class));
         Context ctx = new Context();
         ctx.setId(30L);
         course = new Course();

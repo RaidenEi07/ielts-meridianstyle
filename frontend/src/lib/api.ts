@@ -65,6 +65,7 @@ import type {
   RoleAssignment,
   RoleOption,
   Section,
+  AccessRules,
   StartMemoryRound,
   StartRaceRound,
   StudentSummary,
@@ -366,6 +367,8 @@ export const catalogAdminApi = {
       subtitleUrl?: string;
       shortDescription?: string;
       hidden?: boolean;
+      /** Gửi {match, conditions: []} để bỏ mọi điều kiện. */
+      accessRules?: AccessRules;
     },
   ) =>
     apiFetch<Section>(`/api/admin/catalog/sections/${id}`, {
@@ -440,6 +443,7 @@ export const quizAdminApi = {
       status: string;
       allowReviewAfterSubmit: boolean;
       audioControlsEnabled: boolean;
+      accessRules: AccessRules;
     }>,
   ) =>
     apiFetch<QuizDetailAdmin>(`/api/admin/quizzes/${id}`, {

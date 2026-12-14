@@ -7,7 +7,13 @@ import { Check } from "lucide-react";
 import { DubbingEntryLink } from "@/components/DubbingEntryLink";
 import { HomeworkMaterialsList } from "@/components/HomeworkMaterialsList";
 import { LessonVideoPlayer } from "@/components/LessonVideoPlayer";
-import { QuizDoneBadge, QuizLastAttemptLine, quizAction, useMyQuizAttempts } from "@/components/QuizAttemptStatus";
+import {
+  AccessLockNotice,
+  QuizDoneBadge,
+  QuizLastAttemptLine,
+  quizAction,
+  useMyQuizAttempts,
+} from "@/components/QuizAttemptStatus";
 import { NotEnrolledNotice } from "@/components/NotEnrolledNotice";
 import { KidsVoiceRecorder } from "@/components/kids/KidsVoiceRecorder";
 import { SiteHeader } from "@/components/SiteHeader";
@@ -169,6 +175,25 @@ export default function VaoHocLessonPage() {
     );
   }
 
+  // Buổi đang khóa theo điều kiện mở (hoặc bị ẩn khi khóa nên không có trong danh sách) — vào thẳng bằng link.
+  if (!section || section.locked) {
+    return (
+      <div className="min-h-screen">
+        <SiteHeader />
+        <div className="mx-auto max-w-3xl px-6 py-10" data-testid="section-locked-page">
+          <Link href={`/vao-hoc/${params.group}/${courseId}`} className="text-sm text-accent">
+            ← {course.title}
+          </Link>
+          <h1 className="mt-2 text-2xl font-bold">{section?.title ?? "Bài học"}</h1>
+          <div className="mt-6 rounded-lg border border-border bg-surface p-6">
+            <p className="font-medium">Buổi học này chưa mở cho bạn.</p>
+            <AccessLockNotice locked reasons={section?.lockReasons} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen">
       <SiteHeader />
@@ -234,7 +259,7 @@ export default function VaoHocLessonPage() {
             {quizzes.map((q) => {
               const info = myAttempts?.get(q.id);
               const action = quizAction(q, info);
-              const exhausted = action.kind === "exhausted";
+              const exhausted = action.kind === "exhausted" || action.kind === "locked";
               return (
               <div
                 key={q.id}
@@ -260,13 +285,25 @@ export default function VaoHocLessonPage() {
                   </span>
                 </span>
                 <QuizLastAttemptLine info={info} quiz={q} />
+                <AccessLockNotice
+                  locked={q.locked}
+                  reasons={q.lockReasons}
+                  closesAt={q.closesAt}
+                  testid={`section-quiz-lock-${q.id}`}
+                />
                 </div>
                 <button
                   type="button"
                   data-testid={`section-quiz-action-${q.id}`}
                   onClick={() => startQuiz(q.id)}
                   disabled={starting === q.id || !allCheckpointsAnswered || exhausted}
-                  title={exhausted ? "Bạn đã dùng hết số lượt làm bài của đề này" : undefined}
+                  title={
+                    action.kind === "locked"
+                      ? (q.lockReasons ?? []).join("\n") || "Bài này đang khóa"
+                      : exhausted
+                        ? "Bạn đã dùng hết số lượt làm bài của đề này"
+                        : undefined
+                  }
                   className={`shrink-0 rounded-lg px-5 py-2 text-sm font-semibold ${
                     exhausted ? "cursor-not-allowed bg-soft text-faint" : "bg-accent-fill text-white disabled:opacity-60"
                   }`}

@@ -5,6 +5,7 @@ import { notFound, useParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import { Check, Lock, Search } from "lucide-react";
 import { NotEnrolledNotice } from "@/components/NotEnrolledNotice";
+import { AccessLockNotice } from "@/components/QuizAttemptStatus";
 import { SiteHeader } from "@/components/SiteHeader";
 import { authApi, catalogApi, progressApi } from "@/lib/api";
 import { groupLabel, isGroupSlug } from "@/lib/audienceGroups";
@@ -220,7 +221,8 @@ export default function VaoHocCoursePage() {
             filteredSections.map((s) => {
               const index = sortedSections.findIndex((x) => x.id === s.id);
               const completed = completedSectionIds.has(s.id);
-              const unlocked = canAccess && isUnlocked(index, s);
+              // Điều kiện mở do giáo viên đặt (thời gian, điểm, email/lớp…) — server đã xét sẵn cho học viên này.
+              const unlocked = canAccess && !s.locked && isUnlocked(index, s);
 
               const badge = completed ? (
                 <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-green-soft text-green">
@@ -244,6 +246,14 @@ export default function VaoHocCoursePage() {
                     {s.shortDescription && (
                       <p className="text-sm text-muted">{s.shortDescription}</p>
                     )}
+                    {canAccess && (
+                      <AccessLockNotice
+                        locked={s.locked}
+                        reasons={s.lockReasons}
+                        closesAt={s.closesAt}
+                        testid={`vao-hoc-section-lock-${s.id}`}
+                      />
+                    )}
                   </div>
                 </>
               );
@@ -260,7 +270,9 @@ export default function VaoHocCoursePage() {
                 <div
                   key={s.id}
                   title={
-                    canAccess
+                    canAccess && s.locked
+                      ? (s.lockReasons ?? []).join("\n") || "Buổi học đang khóa"
+                      : canAccess
                       ? "Hoàn thành buổi trước để mở khóa"
                       : "Cần được ghi danh để vào học buổi này"
                   }

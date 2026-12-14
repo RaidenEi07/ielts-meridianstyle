@@ -5,7 +5,13 @@ import { useParams, useRouter } from "next/navigation";
 import { Check, CheckCircle2, ChevronDown, Lock } from "lucide-react";
 import { useEffect, useState } from "react";
 import { NotEnrolledNotice } from "@/components/NotEnrolledNotice";
-import { QuizDoneBadge, QuizLastAttemptLine, quizAction, useMyQuizAttempts } from "@/components/QuizAttemptStatus";
+import {
+  AccessLockNotice,
+  QuizDoneBadge,
+  QuizLastAttemptLine,
+  quizAction,
+  useMyQuizAttempts,
+} from "@/components/QuizAttemptStatus";
 import { SiteHeader } from "@/components/SiteHeader";
 import { VocabPracticeList } from "@/components/VocabPracticeList";
 import { ApiError, authApi, catalogApi, quizApi } from "@/lib/api";
@@ -261,10 +267,25 @@ export default function CourseDetailPage() {
                               {i + 1}
                             </span>
                             <div className="flex-1">
-                              <span className="font-medium">{s.title}</span>
+                              <span className={`font-medium ${s.locked ? "text-muted" : ""}`}>{s.title}</span>
+                              {s.locked && (
+                                <span
+                                  data-testid={`course-section-locked-${s.id}`}
+                                  className="ml-2 inline-flex items-center gap-1 rounded-full bg-soft px-2 py-0.5 align-middle text-[11px] font-semibold text-muted"
+                                >
+                                  <Lock className="h-3 w-3" aria-hidden />
+                                  Đang khóa
+                                </span>
+                              )}
                               {s.shortDescription && (
                                 <p className="text-sm text-muted">{s.shortDescription}</p>
                               )}
+                              <AccessLockNotice
+                                locked={s.locked}
+                                reasons={s.lockReasons}
+                                closesAt={s.closesAt}
+                                testid={`course-section-lock-${s.id}`}
+                              />
                             </div>
                             <ChevronDown
                               className={`h-4 w-4 shrink-0 text-muted transition-transform ${
@@ -303,7 +324,7 @@ export default function CourseDetailPage() {
                                         {sectionQuizzes.map((q) => {
                                           const info = myAttempts?.get(q.id);
                                           const action = quizAction(q, info);
-                                          const exhausted = action.kind === "exhausted";
+                                          const exhausted = action.kind === "exhausted" || action.kind === "locked";
                                           return (
                                           <li
                                             key={q.id}
@@ -344,13 +365,25 @@ export default function CourseDetailPage() {
                                                 {q.maxAttempts > 0 ? ` · tối đa ${q.maxAttempts} lượt` : ""}
                                               </p>
                                               <QuizLastAttemptLine info={info} quiz={q} />
+                                              <AccessLockNotice
+                                                locked={q.locked}
+                                                reasons={q.lockReasons}
+                                                closesAt={q.closesAt}
+                                                testid={`course-quiz-lock-${q.id}`}
+                                              />
                                             </div>
                                             <button
                                               type="button"
                                               data-testid={`course-quiz-action-${q.id}`}
                                               onClick={() => startQuiz(q.id)}
                                               disabled={startingQuiz === q.id || exhausted}
-                                              title={exhausted ? "Bạn đã dùng hết số lượt làm bài của đề này" : undefined}
+                                              title={
+                                                action.kind === "locked"
+                                                  ? (q.lockReasons ?? []).join("\n") || "Bài này đang khóa"
+                                                  : exhausted
+                                                    ? "Bạn đã dùng hết số lượt làm bài của đề này"
+                                                    : undefined
+                                              }
                                               className={`shrink-0 rounded-lg px-4 py-2 text-sm font-semibold transition-opacity ${
                                                 exhausted
                                                   ? "cursor-not-allowed bg-soft text-faint"

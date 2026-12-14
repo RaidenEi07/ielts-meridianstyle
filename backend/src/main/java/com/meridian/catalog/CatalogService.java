@@ -48,6 +48,7 @@ public class CatalogService {
     private final ContextService contextService;
     private final PermissionService permissionService;
     private final ObjectMapper objectMapper;
+    private final com.meridian.access.AccessRuleService accessRuleService;
 
     public CatalogService(CourseCategoryRepository categoryRepository,
             CourseRepository courseRepository,
@@ -57,7 +58,9 @@ public class CatalogService {
             QuizRepository quizRepository,
             ContextService contextService,
             PermissionService permissionService,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            com.meridian.access.AccessRuleService accessRuleService) {
+        this.accessRuleService = accessRuleService;
         this.categoryRepository = categoryRepository;
         this.courseRepository = courseRepository;
         this.sectionRepository = sectionRepository;
@@ -388,6 +391,10 @@ public class CatalogService {
         }
         if (req.hidden() != null) {
             section.setHidden(req.hidden());
+        }
+        if (req.accessRules() != null) {
+            section.setAccessRules(
+                    accessRuleService.normalize(req.accessRules(), section.getCourse().getId(), null));
         }
         return SectionDto.from(sectionRepository.save(section));
     }

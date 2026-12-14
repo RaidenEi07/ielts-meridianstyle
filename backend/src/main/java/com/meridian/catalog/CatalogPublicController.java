@@ -57,6 +57,8 @@ public class CatalogPublicController {
         if (!accessGuard.canManage(viewer, id)) {
             detail = detail.withoutHiddenSections();
         }
+        // Điều kiện mở/khóa từng buổi (thời gian, điểm, email/lớp…) — học viên thấy buổi đang khóa kèm lý do.
+        detail = detail.withSections(accessGuard.applySectionAccess(viewer, id, detail.sections()));
         // Giới thiệu + đề cương vẫn công khai; video / phụ đề chỉ cho người đã ghi danh hoặc phụ trách khóa.
         return accessGuard.canAccessContent(viewer, id) ? detail : detail.outlineOnly();
     }
@@ -68,6 +70,7 @@ public class CatalogPublicController {
         if (!accessGuard.canManage(viewer, id)) {
             sections = sections.stream().filter(s -> !s.hidden()).toList();
         }
+        sections = accessGuard.applySectionAccess(viewer, id, sections);
         return accessGuard.canAccessContent(viewer, id) ? sections : sections.stream().map(SectionDto::outline).toList();
     }
 }

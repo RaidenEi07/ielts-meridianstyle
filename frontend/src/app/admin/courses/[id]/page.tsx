@@ -13,6 +13,7 @@ import {
 import { arrayMove, SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { BarChart3, Eye, Search, X } from "lucide-react";
 import { useEffect, useState } from "react";
+import { AccessRulesEditor } from "@/components/AccessRulesEditor";
 import { BulkRenameDialog } from "@/components/BulkRenameDialog";
 import { CharacterDubbingEditor } from "@/components/CharacterDubbingEditor";
 import { HomeworkMaterialsEditor } from "@/components/HomeworkMaterialsEditor";
@@ -1012,6 +1013,7 @@ function SectionsPanel({
                     <SortableRow id={s.id} editMode={editMode}>
                       <SectionCard
                         section={s}
+                        courseId={course.id}
                         audienceGroup={course.audienceGroup}
                         token={token}
                         quizRefreshTick={quizRefreshTick}
@@ -1042,6 +1044,7 @@ function SectionsPanel({
 
 function SectionCard({
   section,
+  courseId,
   audienceGroup,
   token,
   quizRefreshTick,
@@ -1049,6 +1052,7 @@ function SectionCard({
   onChanged,
 }: {
   section: Section;
+  courseId: number;
   audienceGroup: CourseAudienceGroup;
   token: string;
   quizRefreshTick: number;
@@ -1203,6 +1207,14 @@ function SectionCard({
                 Đã ẩn
               </span>
             )}
+            {!!section.accessRules?.conditions.length && (
+              <span
+                className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent"
+                data-testid={`section-has-rules-${section.id}`}
+              >
+                Có điều kiện mở
+              </span>
+            )}
             <button
               type="button"
               onClick={startEditTitle}
@@ -1249,6 +1261,19 @@ function SectionCard({
           token={token}
           value={section.shortDescription}
           onChanged={onChanged}
+        />
+      </div>
+
+      <div className="mb-3">
+        <AccessRulesEditor
+          token={token}
+          courseId={courseId}
+          kind="section"
+          value={section.accessRules}
+          onSave={async (rules) => {
+            await catalogAdminApi.updateSection(token, section.id, { accessRules: rules });
+            onChanged();
+          }}
         />
       </div>
 

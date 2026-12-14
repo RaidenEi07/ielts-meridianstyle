@@ -40,11 +40,15 @@ public class QuizService {
     private final ContextService contextService;
     private final PermissionService permissionService;
 
+    private final com.meridian.access.AccessRuleService accessRuleService;
+
     public QuizService(QuizRepository quizRepository, QuizPageRepository pageRepository,
             QuizQuestionRepository quizQuestionRepository,
             CourseSectionRepository sectionRepository,
             QuestionRepository questionRepository, QuestionService questionService,
-            ContextService contextService, PermissionService permissionService) {
+            ContextService contextService, PermissionService permissionService,
+            com.meridian.access.AccessRuleService accessRuleService) {
+        this.accessRuleService = accessRuleService;
         this.quizRepository = quizRepository;
         this.pageRepository = pageRepository;
         this.quizQuestionRepository = quizQuestionRepository;
@@ -327,6 +331,34 @@ public class QuizService {
                 .toList();
     }
 
+    /**
+     * Danh sách quiz cho trang học viên, đã xét điều kiện mở/khóa của buổi + bài cho người đang xem: bài "ẩn khi
+     * khóa" (hoặc nằm trong buổi "ẩn khi khóa") bị bỏ, bài đang khóa trả kèm lý do. JSON điều kiện không trả ra.
+     */
+    @Transactional(readOnly = true)
+    public List<QuizDto> listForStudent(Long courseId, com.meridian.access.AccessRuleService.Evaluator ev) {
+        List<QuizDto> out = new java.util.ArrayList<>();
+        for (CourseSection s : sectionRepository.findByCourseIdOrderBySortOrderAscIdAsc(courseId)) {
+            if (s.isHidden()) {
+                continue;
+            }
+            var sectionState = ev.evaluate(s.getAccessRules());
+            if (sectionState.hidden()) {
+                continue;
+            }
+            for (Quiz q : quizRepository.findBySectionIdOrderBySortOrderAscIdAsc(s.getId())) {
+                if (q.getStatus() != QuizStatus.PUBLISHED) {
+                    continue;
+                }
+                var st = sectionState.and(ev.evaluate(q.getAccessRules()));
+                if (!st.hidden()) {
+                    out.add(toDto(q).withAccess(st));
+                }
+            }
+        }
+        return out;
+    }
+
     // ================= Helpers =================
 
     Quiz requireQuiz(Long id) {
@@ -374,7 +406,8 @@ public class QuizService {
                 template != null ? template.getCode() : null,
                 course.getCategory().getAudienceGroup(),
                 quiz.isAllowReviewAfterSubmit(),
-                quiz.isAudioControlsEnabled());
+                quiz.isAudioControlsEnabled(),
+                quiz.getAccessRules(), false, List.of(), null);
     }
 
     private void applyCreate(Quiz quiz, QuizRequests.CreateQuiz req) {
@@ -410,6 +443,10 @@ public class QuizService {
         }
         if (req.audioControlsEnabled() != null) {
             quiz.setAudioControlsEnabled(req.audioControlsEnabled());
+        }
+        if (req.accessRules() != null) {
+            quiz.setAccessRules(accessRuleService.normalize(req.accessRules(),
+                    quiz.getSection().getCourse().getId(), quiz.getId()));
         }
     }
 

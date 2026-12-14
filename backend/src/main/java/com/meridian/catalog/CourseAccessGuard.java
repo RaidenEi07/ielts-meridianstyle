@@ -1,5 +1,7 @@
 package com.meridian.catalog;
 
+import com.meridian.access.AccessRuleService;
+import com.meridian.access.AccessRuleService.AccessState;
 import com.meridian.common.ApiException;
 import com.meridian.rbac.ContextService;
 import com.meridian.rbac.PermissionService;
@@ -30,10 +32,12 @@ public class CourseAccessGuard {
     private final CourseSectionRepository sectionRepository;
     private final PermissionService permissionService;
     private final ContextService contextService;
+    private final AccessRuleService accessRules;
 
     public CourseAccessGuard(EnrollmentRepository enrollmentRepository, CourseRepository courseRepository,
             CourseSectionRepository sectionRepository, PermissionService permissionService,
-            ContextService contextService) {
+            ContextService contextService, AccessRuleService accessRules) {
+        this.accessRules = accessRules;
         this.enrollmentRepository = enrollmentRepository;
         this.courseRepository = courseRepository;
         this.sectionRepository = sectionRepository;
@@ -52,6 +56,21 @@ public class CourseAccessGuard {
                 ? course.getContext().getId() : contextService.requireSystemContext().getId();
         return permissionService.hasCapability(userId, "course:manage", ctx)
                 || permissionService.hasCapability(userId, "report:viewlive", ctx);
+    }
+
+    /** Người phụ trách khóa (sửa khóa hoặc xem báo cáo) — luôn vào được buổi / bài đang bị khóa theo điều kiện. */
+    public boolean isStaff(UUID userId, Course course) {
+        if (userId == null || course == null) {
+            return false;
+        }
+        Long ctx = course.getContext() != null
+                ? course.getContext().getId() : contextService.requireSystemContext().getId();
+        return permissionService.hasCapability(userId, "course:manage", ctx)
+                || permissionService.hasCapability(userId, "report:viewlive", ctx);
+    }
+
+    public boolean isStaff(UUID userId, Long courseId) {
+        return courseRepository.findById(courseId).map(c -> isStaff(userId, c)).orElse(false);
     }
 
     /** Người được sửa khóa (course:manage tại context của khóa) — thấy cả buổi học đang ẩn để chỉnh sửa. */
@@ -82,5 +101,33 @@ public class CourseAccessGuard {
         if (!canAccessContent(userId, section.getCourse())) {
             throw ApiException.forbidden(NOT_ENROLLED);
         }
+        if (section.getAccessRules() != null && !isStaff(userId, section.getCourse())) {
+            AccessState st = accessRules.forUser(userId).evaluate(section.getAccessRules());
+            if (st.locked()) {
+                throw ApiException.forbidden("Buổi học này đang khóa: " + String.join("; ", st.reasons()));
+            }
+        }
+    }
+
+    /**
+     * Áp điều kiện mở/khóa lên danh sách buổi cho người xem: người sửa khóa thấy nguyên (kèm JSON điều kiện), người
+     * phụ trách khác thấy hết nhưng không kèm JSON, học viên: buổi "ẩn khi khóa" bị bỏ, buổi đang khóa mất video.
+     */
+    public java.util.List<com.meridian.catalog.dto.SectionDto> applySectionAccess(UUID viewer, Long courseId,
+            java.util.List<com.meridian.catalog.dto.SectionDto> sections) {
+        if (canManage(viewer, courseId)) {
+            return sections;
+        }
+        if (isStaff(viewer, courseId)) {
+            return sections.stream().map(com.meridian.catalog.dto.SectionDto::withoutRules).toList();
+        }
+        AccessRuleService.Evaluator ev = accessRules.forUser(viewer);
+        return sections.stream()
+                .map(s -> {
+                    AccessState st = ev.evaluate(s.accessRules());
+                    return st.hidden() ? null : s.withAccess(st);
+                })
+                .filter(java.util.Objects::nonNull)
+                .toList();
     }
 }
