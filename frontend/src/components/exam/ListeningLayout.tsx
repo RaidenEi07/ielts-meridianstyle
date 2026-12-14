@@ -35,6 +35,7 @@ export function ListeningLayout({
   transferLeft,
   onStart,
   freeControl = false,
+  missingAudio = false,
   review,
 }: {
   page: ExamPage;
@@ -52,6 +53,8 @@ export function ListeningLayout({
   onStart: () => void;
   /** Quiz bật thanh điều khiển audio — được tự dừng/tua, đổi lời nhắc ở cổng Phát cho đúng. */
   freeControl?: boolean;
+  /** Cả đề chưa gắn file audio nào — không hiện cổng Phát (bấm không phát được gì, chặn luôn cả bài), báo rõ thay vào đó. */
+  missingAudio?: boolean;
   review?: Map<number, GradedItem>;
 }) {
   const questionsRef = useRef<HTMLDivElement>(null);
@@ -63,7 +66,7 @@ export function ListeningLayout({
   const compose = sel.stage.kind === "compose" ? sel.stage : null;
 
   return (
-    <div data-testid="ListeningLayout" className="relative h-full">
+    <div data-testid="ListeningLayout" className="relative flex h-full flex-col">
       {/* Cổng chặn trước khi nghe — không thao tác được câu hỏi tới khi bấm Phát
           (thỏa chính sách autoplay cần cử chỉ người dùng). Sau khi bấm, audio
           chạy liên tục, không còn thanh tua/tạm dừng (đúng phòng thi thật).
@@ -94,7 +97,15 @@ export function ListeningLayout({
         </div>
       )}
 
-      <div id={`q-page-${page.id}`} className="h-full overflow-y-auto">
+      {missingAudio && (
+        <div
+          data-testid="listening-missing-audio"
+          className="shrink-0 border-b border-border bg-accent-soft px-6 py-2 text-center text-sm text-accent"
+        >
+          Bài nghe này chưa có file audio. Hãy báo giáo viên — bạn vẫn xem và trả lời được câu hỏi.
+        </div>
+      )}
+      <div id={`q-page-${page.id}`} className="min-h-0 flex-1 overflow-y-auto">
         <div
           ref={questionsRef}
           onMouseUp={sel.handleMouseUp}

@@ -725,8 +725,13 @@ function QuizPlayerPageInner() {
                     onFlag={toggleFlag}
                     onCaptureNote={addNote}
                     started={
-                      result || (listeningAudioUrls.length > 1 && !step.page.passageAudioUrl) ? true : audioStarted
+                      result ||
+                      listeningAudioUrls.length === 0 ||
+                      (listeningAudioUrls.length > 1 && !step.page.passageAudioUrl)
+                        ? true
+                        : audioStarted
                     }
+                    missingAudio={listeningAudioUrls.length === 0}
                     freeControl={audioFreeControl}
                     ended={audioEnded}
                     transferLeft={audioTransferLeft}
