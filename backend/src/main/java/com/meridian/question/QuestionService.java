@@ -168,6 +168,7 @@ public class QuestionService {
     @Transactional
     public void deleteQuestion(Long id) {
         Question q = requireQuestion(id);
+        ensureNotInUse(q);
         q.setDeletedAt(java.time.Instant.now());
         questionRepository.save(q);
     }
@@ -539,6 +540,28 @@ public class QuestionService {
             return json.readTree(raw);
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    /**
+     * Chặn xóa câu đang nằm trong 1 đề / 1 điểm dừng video: xóa (mềm) câu như vậy trước đây làm hỏng cả đề.
+     * Báo rõ đề nào đang dùng để giáo viên gỡ câu khỏi đề trước.
+     */
+    public void ensureNotInUse(Long id) {
+        ensureNotInUse(requireQuestion(id));
+    }
+
+    private void ensureNotInUse(Question q) {
+        List<String> quizzes = questionRepository.findQuizTitlesUsingQuestion(q.getId());
+        if (!quizzes.isEmpty()) {
+            String shown = String.join(", ", quizzes.stream().sorted().limit(3).toList())
+                    + (quizzes.size() > 3 ? " và " + (quizzes.size() - 3) + " đề khác" : "");
+            throw ApiException.conflict("Câu \"" + q.getName() + "\" đang được dùng trong đề: " + shown
+                    + ". Hãy gỡ câu khỏi đề trước khi xóa.");
+        }
+        if (questionRepository.countVideoCheckpointsUsingQuestion(q.getId()) > 0) {
+            throw ApiException.conflict("Câu \"" + q.getName() + "\" đang được dùng ở điểm dừng video."
+                    + " Hãy gỡ khỏi video trước khi xóa.");
         }
     }
 

@@ -136,7 +136,8 @@ export function HeadingSlot({
     data: item ? { itemId: String(item.id), content: item.content, fromLabel: label } : undefined,
     disabled: disabled || !item,
   });
-  const reviewBorder = correct === true ? "border-green" : correct === false ? "border-red" : null;
+  const reviewBorder =
+    correct === true ? "border-green bg-green/10" : correct === false ? "border-red bg-red/10" : null;
   return (
     <span
       id={`blank-${quizQuestionId}-dd${label}`}

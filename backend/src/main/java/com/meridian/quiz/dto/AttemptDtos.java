@@ -133,7 +133,10 @@ public final class AttemptDtos {
              * trống đó điền đúng hay sai — chỉ có với CLOZE, để tô màu ngay
              * tại từng ô trống lúc xem lại thay vì chỉ hiện điểm tổng cả câu.
              * Rỗng với mọi dạng câu hỏi khác. */
-            java.util.Map<String, Boolean> clozeSubCorrect) {
+            java.util.Map<String, Boolean> clozeSubCorrect,
+            /** Kéo-thả vào câu (DRAG_DROP_TEXT): nhãn ô trống -> ô đó đặt đúng hay sai — để tô màu từng ô lúc xem lại
+             * (vd từng ô tiêu đề Matching Headings trong bài đọc). Rỗng với mọi dạng câu hỏi khác. */
+            java.util.Map<String, Boolean> dragSlotCorrect) {
     }
 
     public record AttemptResult(

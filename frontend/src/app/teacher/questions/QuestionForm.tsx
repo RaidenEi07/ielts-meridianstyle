@@ -6,7 +6,11 @@ import { BASE_RICH_TEXT_EXTENSIONS, RichTextEditor } from "@/components/RichText
 import { SearchableSelect } from "@/components/SearchableSelect";
 import { ApiError, questionBankApi } from "@/lib/api";
 import { categoryOptionLabel } from "@/lib/categoryLabel";
-import { preprocessClozeStemForEditing, serializeClozeEditorState } from "@/lib/clozeStemTransform";
+import {
+  orphanClozeSubAnswers,
+  preprocessClozeStemForEditing,
+  serializeClozeEditorState,
+} from "@/lib/clozeStemTransform";
 import { TYPE_META } from "@/lib/questionTypes";
 import type {
   Audience,
@@ -116,6 +120,12 @@ export function QuestionForm({
       : (initial?.stem ?? ""),
   );
   const clozeEditorRef = useRef<Editor | null>(null);
+  // Đáp án Cloze cũ không có ô trống tương ứng trong nội dung — lưu lại sẽ mất, nên báo trước (chỉ tính 1 lần lúc mở).
+  const [clozeOrphans] = useState(() =>
+    initial && initial.type === "CLOZE"
+      ? orphanClozeSubAnswers(initial.stem ?? "", initial.clozeSubAnswers ?? [])
+      : [],
+  );
   const [passageId, setPassageId] = useState<number | "">(
     initial?.passageId ?? initialPassageId ?? "",
   );
@@ -572,6 +582,27 @@ export function QuestionForm({
               zones={dragZones}
               onZonesChange={setDragZones}
             />
+          )}
+          {type === "CLOZE" && clozeOrphans.length > 0 && (
+            <div
+              data-testid="cloze-orphan-warning"
+              className="rounded-lg border border-red/40 bg-red/5 px-3 py-2 text-sm text-red"
+            >
+              <p className="font-semibold">
+                Có {clozeOrphans.length} đáp án không có ô trống tương ứng trong nội dung — nếu lưu bây giờ, các đáp án
+                này sẽ bị bỏ:
+              </p>
+              <ul className="mt-1 list-disc pl-5">
+                {clozeOrphans.map((c) => (
+                  <li key={c.subIndex}>
+                    Ô {c.subIndex}:{" "}
+                    {(Array.isArray(c.acceptedAnswers) ? c.acceptedAnswers.join(" / ") : String(c.acceptedAnswers ?? "")) ||
+                      "(trống)"}
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-1">Bấm &ldquo;Chèn ô trống&rdquo; đúng chỗ và nhập lại đáp án trước khi lưu.</p>
+            </div>
           )}
           {type === "CLOZE" && (
             <p className="text-xs text-muted">

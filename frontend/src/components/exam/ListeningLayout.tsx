@@ -36,6 +36,7 @@ export function ListeningLayout({
   onStart,
   freeControl = false,
   missingAudio = false,
+  resumeFrom = 0,
   review,
 }: {
   page: ExamPage;
@@ -55,6 +56,8 @@ export function ListeningLayout({
   freeControl?: boolean;
   /** Cả đề chưa gắn file audio nào — không hiện cổng Phát (bấm không phát được gì, chặn luôn cả bài), báo rõ thay vào đó. */
   missingAudio?: boolean;
+  /** Giây đã nghe tới trước khi tải lại trang (thi thật) — cổng đổi thành "Nghe tiếp" từ chỗ đó. */
+  resumeFrom?: number;
   review?: Map<number, GradedItem>;
 }) {
   const questionsRef = useRef<HTMLDivElement>(null);
@@ -81,18 +84,20 @@ export function ListeningLayout({
             <Headphones className="h-8 w-8 text-muted" />
           </div>
           <p className="max-w-sm text-sm text-muted">
-            {freeControl
+            {resumeFrom > 3
+              ? `Bạn đã nghe tới ${Math.floor(resumeFrom / 60)}:${String(Math.floor(resumeFrom % 60)).padStart(2, "0")}. Audio sẽ phát tiếp từ chỗ đó — không nghe lại được phần đã qua.`
+              : freeControl
               ? "Bạn sẽ nghe 1 đoạn audio trong phần này. Có thể dùng thanh điều khiển phía trên để tạm dừng hoặc tua audio."
               : "Bạn sẽ nghe 1 đoạn audio trong bài thi này. Bạn sẽ không được phép tạm dừng hoặc tua lại audio trong lúc trả lời câu hỏi."}
           </p>
-          <p className="text-sm text-muted">Để tiếp tục, bấm Phát.</p>
+          <p className="text-sm text-muted">Để tiếp tục, bấm {resumeFrom > 3 ? "Nghe tiếp" : "Phát"}.</p>
           <button
             type="button"
             onClick={onStart}
             data-testid="listening-start"
             className="flex items-center gap-2 border border-text bg-text px-5 py-2.5 text-sm font-semibold text-bg"
           >
-            <Play className="h-4 w-4" /> Phát
+            <Play className="h-4 w-4" /> {resumeFrom > 3 ? "Nghe tiếp" : "Phát"}
           </button>
         </div>
       )}

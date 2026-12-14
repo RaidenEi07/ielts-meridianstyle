@@ -211,6 +211,25 @@ class GradingServiceTest {
     }
 
     @Test
+    void dragSlotResultsMarkEachBlankRightOrWrong() {
+        gradingService = new GradingService(questionService);
+        var items = List.of(
+                new QuestionParts.DragItem(101L, "Heading i", "A", 0),
+                new QuestionParts.DragItem(102L, "Heading ii", "B", 1),
+                new QuestionParts.DragItem(103L, "Heading iii", "C", 2),
+                new QuestionParts.DragItem(104L, "Distractor", null, 3));
+        var q = dto("DRAG_DROP_TEXT", null, null, null, items, null);
+
+        // A đúng, B đặt mục gây nhiễu, C để trống.
+        var res = gradingService.dragSlotResults(q,
+                json.readTree("{\"placements\":{\"101\":\"A\",\"104\":\"B\"}}"));
+
+        assertThat(res).containsEntry("A", true).containsEntry("B", false).containsEntry("C", false);
+        assertThat(gradingService.dragSlotResults(q, null)).containsOnlyKeys("A", "B", "C")
+                .doesNotContainValue(true);
+    }
+
+    @Test
     void gridMatchingRequiresAllRowsCorrect() {
         var rows = List.of(
                 new QuestionParts.GridRow(1L, "Cat", "A", 0),

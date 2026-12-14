@@ -31,6 +31,19 @@ export function preprocessClozeStemForEditing(
 }
 
 /**
+ * Đáp án Cloze không có ô trống `{n}` nào trong stem (dữ liệu nhập lệch, vd `<strong>{7</strong>}` bị thẻ HTML
+ * cắt đôi marker). Trình soạn chỉ giữ đáp án của các ô trống thấy được, nên lưu lại sẽ làm mất những đáp án này —
+ * QuestionForm hiện cảnh báo để giáo viên chèn lại ô trống trước khi lưu.
+ */
+export function orphanClozeSubAnswers(
+  stemHtml: string,
+  clozeSubAnswers: QuestionClozeSubAnswer[],
+): QuestionClozeSubAnswer[] {
+  const present = new Set([...stemHtml.matchAll(/\{(\d+)\}/g)].map((m) => Number(m[1])));
+  return clozeSubAnswers.filter((c) => !present.has(c.subIndex));
+}
+
+/**
  * Lúc lưu: duyệt toàn bộ cây JSON của editor (kể cả trong bảng/danh sách),
  * mỗi node `clozeBlank` gặp theo đúng thứ tự tài liệu được gán `subIndex`
  * tăng dần và thay bằng text `{n}` — rồi chuyển cây đã thay về HTML bằng

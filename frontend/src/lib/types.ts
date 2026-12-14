@@ -493,6 +493,8 @@ export interface GradedItem {
   /** subIndex (dang chuoi) -> o trong Cloze do dien dung hay sai - de to mau
    * ngay tai tung o trong luc xem lai. Rong voi cac dang cau hoi khac. */
   clozeSubCorrect: Record<string, boolean>;
+  /** Kéo-thả vào câu: nhãn ô -> đặt đúng/sai, để tô màu từng ô lúc xem lại. Rỗng với dạng khác. */
+  dragSlotCorrect?: Record<string, boolean>;
 }
 
 export interface AttemptResult {

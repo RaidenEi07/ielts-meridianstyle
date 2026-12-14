@@ -197,6 +197,10 @@ public class QuestionBankController {
     public ResponseEntity<Void> bulkDeleteQuestions(
             @Valid @RequestBody QuestionBankRequests.BulkQuestionIds req) {
         guard();
+        // Kiểm tra hết trước rồi mới xóa: không để xóa dở dang nửa danh sách rồi mới gặp câu đang dùng.
+        for (Long id : req.ids()) {
+            questionService.ensureNotInUse(id);
+        }
         for (Long id : req.ids()) {
             questionService.deleteQuestion(id);
         }

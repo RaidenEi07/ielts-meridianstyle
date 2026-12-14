@@ -30,6 +30,27 @@ import { useToast } from "@/store/toast";
 
 /** Thử lại lưu đáp án khi lỗi mạng/máy chủ tạm thời: chờ lần lượt từng khoảng này (ms) rồi bỏ cuộc cho tới lần sửa kế tiếp. */
 const SAVE_RETRY_DELAYS_MS = [1000, 3000, 8000, 15000];
+/** Vị trí nghe (giây) + lúc nghe hết của từng file audio trong 1 lượt làm bài — lưu localStorage. */
+type SavedAudioProgress = Record<string, { t: number; endedAt?: number }>;
+
+function readSavedAudio(key: string): SavedAudioProgress {
+  if (typeof window === "undefined") return {};
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
+    if (!parsed || typeof parsed !== "object") return {};
+    const out: SavedAudioProgress = {};
+    for (const [src, v] of Object.entries(parsed as Record<string, unknown>)) {
+      const rec = v as { t?: unknown; endedAt?: unknown };
+      if (typeof rec?.t === "number") {
+        out[src] = { t: rec.t, ...(typeof rec.endedAt === "number" ? { endedAt: rec.endedAt } : {}) };
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
 const TRANSFER_TIME_SECONDS = 600; // 10 phút chuyển đáp án theo chuẩn IELTS CDT
 
 function fmt(sec: number): string {
@@ -368,32 +389,68 @@ function QuizPlayerPageInner() {
         : null
       : (listeningAudioUrls[0] ?? null);
   const audioRef = useRef<HTMLAudioElement>(null);
+  // Vị trí đã nghe tới (+ lúc nghe hết) của từng file, lưu trong trình duyệt theo lượt làm bài: trước đây tải lại
+  // trang ở chế độ thi thật làm audio phát lại từ đầu (học viên nghe lại được phần đã qua). Giờ tải lại thì nghe tiếp
+  // đúng chỗ cũ, file đã nghe hết thì không phát lại.
+  const audioStoreKey = `meridian-quiz-audio-${attemptId}`;
+  const [savedAudio] = useState<SavedAudioProgress>(() => readSavedAudio(audioStoreKey));
+  const audioProgressRef = useRef<SavedAudioProgress>({ ...savedAudio });
   // Trạng thái đã-phát / đã-hết tính RIÊNG cho từng file audio (đề 1 file chung thì chỉ có 1 file).
-  const [startedAudioSrcs, setStartedAudioSrcs] = useState<string[]>([]);
-  const [endedAudioSrcs, setEndedAudioSrcs] = useState<string[]>([]);
+  const [startedAudioSrcs, setStartedAudioSrcs] = useState<string[]>(() =>
+    Object.keys(savedAudio).filter((src) => savedAudio[src].endedAt != null),
+  );
+  const [endedAudioSrcs, setEndedAudioSrcs] = useState<string[]>(() =>
+    Object.keys(savedAudio).filter((src) => savedAudio[src].endedAt != null),
+  );
   const audioStarted = audioSrc != null && startedAudioSrcs.includes(audioSrc);
   const audioEnded = audioSrc != null && endedAudioSrcs.includes(audioSrc);
   const [audioTransferLeft, setAudioTransferLeft] = useState<number | null>(null);
-  const maxAudioReachedRef = useRef(new Map<string, number>());
+  const maxAudioReachedRef = useRef(
+    new Map<string, number>(Object.entries(savedAudio).map(([src, v]) => [src, v.t])),
+  );
   // Quiz bật "thanh điều khiển audio" (luyện tập): học viên được tự dừng/tua — tắt mọi lớp chặn kiểu thi thật bên dưới.
-  const audioFreeControl = Boolean(attempt?.audioControlsEnabled);
+  // Đã nộp bài (xem lại) cũng vậy: luôn có thanh điều khiển để nghe lại, kể cả đề thi thật.
+  const audioFreeControl = Boolean(attempt?.audioControlsEnabled) || result != null;
+  const audioResumeFrom = audioSrc && !audioFreeControl ? (savedAudio[audioSrc]?.t ?? 0) : 0;
+
+  const persistAudio = useCallback(
+    (src: string, patch: Partial<SavedAudioProgress[string]>) => {
+      const cur = audioProgressRef.current[src] ?? { t: 0 };
+      audioProgressRef.current[src] = { ...cur, ...patch };
+      try {
+        localStorage.setItem(audioStoreKey, JSON.stringify(audioProgressRef.current));
+      } catch {
+        // bộ nhớ trình duyệt đầy/bị chặn — chỉ mất tính năng nghe tiếp sau khi tải lại
+      }
+    },
+    [audioStoreKey],
+  );
 
   useEffect(() => {
-    if (!audioEnded) return;
-    setAudioTransferLeft(TRANSFER_TIME_SECONDS);
-    const iv = setInterval(() => {
-      setAudioTransferLeft((prev) => (prev !== null && prev > 0 ? prev - 1 : 0));
-    }, 1000);
+    if (!audioEnded || !audioSrc) return;
+    // Tính theo lúc nghe hết (đã lưu) — tải lại trang không làm 10 phút chuyển đáp án chạy lại từ đầu.
+    const endedAt = audioProgressRef.current[audioSrc]?.endedAt ?? Date.now();
+    const left = () => Math.max(0, TRANSFER_TIME_SECONDS - Math.floor((Date.now() - endedAt) / 1000));
+    setAudioTransferLeft(left());
+    const iv = setInterval(() => setAudioTransferLeft(left()), 1000);
     return () => clearInterval(iv);
-  }, [audioEnded]);
+  }, [audioEnded, audioSrc]);
 
   const startAudio = useCallback(() => {
     if (audioStarted || !audioSrc) return;
     const audio = audioRef.current;
     if (!audio) return;
+    const resumeAt = audioFreeControl ? 0 : (maxAudioReachedRef.current.get(audioSrc) ?? 0);
+    if (resumeAt > 0) {
+      const seek = () => {
+        audio.currentTime = resumeAt;
+      };
+      if (audio.readyState >= 1) seek();
+      else audio.addEventListener("loadedmetadata", seek, { once: true });
+    }
     audio.play().catch(() => {});
     setStartedAudioSrcs((prev) => (prev.includes(audioSrc) ? prev : [...prev, audioSrc]));
-  }, [audioStarted, audioSrc]);
+  }, [audioStarted, audioSrc, audioFreeControl]);
 
   // Chặn nút "tạm dừng" ở cấp hệ điều hành (Media Session) ngay từ nguồn, để audio không bị ngắt dù chỉ một nhịp.
   useEffect(() => {
@@ -621,16 +678,14 @@ function QuizPlayerPageInner() {
     <div
       data-testid="quiz-audio-bar"
       className={
-        attempt.audioControlsEnabled
-          ? "flex justify-center border-b border-border bg-surface px-4 py-2"
-          : undefined
+        audioFreeControl ? "flex justify-center border-b border-border bg-surface px-4 py-2" : undefined
       }
     >
       <audio
         ref={audioRef}
         src={audioSrc}
-        controls={attempt.audioControlsEnabled}
-        className={attempt.audioControlsEnabled ? "w-full max-w-2xl" : undefined}
+        controls={audioFreeControl}
+        className={audioFreeControl ? "w-full max-w-2xl" : undefined}
         onTimeUpdate={(e) => {
           if (audioFreeControl) return;
           const t = e.currentTarget.currentTime;
@@ -640,6 +695,7 @@ function QuizPlayerPageInner() {
             return;
           }
           maxAudioReachedRef.current.set(audioSrc, Math.max(maxReached, t));
+          if (t - (audioProgressRef.current[audioSrc]?.t ?? 0) >= 2) persistAudio(audioSrc, { t });
         }}
         onPause={(e) => {
           // Lớp dự phòng: nếu audio bị ngắt bởi bất kỳ nguyên nhân nào ngoài ứng dụng trong khi chưa phát hết bài,
@@ -648,7 +704,10 @@ function QuizPlayerPageInner() {
             e.currentTarget.play().catch(() => {});
           }
         }}
-        onEnded={() => setEndedAudioSrcs((prev) => (prev.includes(audioSrc) ? prev : [...prev, audioSrc]))}
+        onEnded={() => {
+          if (!audioFreeControl) persistAudio(audioSrc, { endedAt: Date.now() });
+          setEndedAudioSrcs((prev) => (prev.includes(audioSrc) ? prev : [...prev, audioSrc]));
+        }}
       />
     </div>
   ) : undefined;
@@ -732,8 +791,9 @@ function QuizPlayerPageInner() {
                         : audioStarted
                     }
                     missingAudio={listeningAudioUrls.length === 0}
+                    resumeFrom={audioResumeFrom}
                     freeControl={audioFreeControl}
-                    ended={audioEnded}
+                    ended={!result && audioEnded}
                     transferLeft={audioTransferLeft}
                     onStart={startAudio}
                     review={reviewMap}

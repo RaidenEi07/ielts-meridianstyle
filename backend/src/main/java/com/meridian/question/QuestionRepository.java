@@ -42,4 +42,15 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
     @Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("UPDATE Question q SET q.locallyModified = false WHERE q.id = :id")
     void clearLocallyModified(@Param("id") Long id);
+
+    /** Các đề (chưa xóa) đang dùng câu hỏi này — "Tên đề (Tên khóa)", để báo khi chặn xóa. */
+    @Query(value = "select distinct z.title || ' (' || c.title || ')' from quiz_questions qq"
+            + " join quizzes z on z.id = qq.quiz_id join course_sections s on s.id = z.section_id"
+            + " join courses c on c.id = s.course_id"
+            + " where qq.question_id = :id and z.deleted_at is null and s.deleted_at is null and c.deleted_at is null",
+            nativeQuery = true)
+    List<String> findQuizTitlesUsingQuestion(@Param("id") Long id);
+
+    @Query(value = "select count(*) from section_video_checkpoints where question_id = :id", nativeQuery = true)
+    long countVideoCheckpointsUsingQuestion(@Param("id") Long id);
 }

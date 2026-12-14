@@ -180,6 +180,7 @@ export function ReadingLayout({
                       item={item}
                       pendingSelection={pickedItemId != null}
                       disabled={headingsLocked}
+                      correct={review?.get(qid)?.dragSlotCorrect?.[targetLabel]}
                       onClick={() => handleSlotClick(targetLabel)}
                     />
                   );

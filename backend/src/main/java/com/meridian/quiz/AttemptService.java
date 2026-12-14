@@ -478,7 +478,10 @@ public class AttemptService {
                     q.explanation(), q.answerParagraphIndex(), paragraphHtml,
                     com.meridian.question.CorrectAnswerFormatter.format(q,
                             startNumberByQuizQuestionId.getOrDefault(qq.getId(), 0)),
-                    qq.getGroupIntro(), correctOptionIds, clozeSubCorrect);
+                    qq.getGroupIntro(), correctOptionIds, clozeSubCorrect,
+                    "DRAG_DROP_TEXT".equals(q.type())
+                            ? gradingService.dragSlotResults(q, a != null ? parse(a.getResponse()) : null)
+                            : Map.of());
         }).toList();
 
         return new AttemptResult(attempt.getId(), attempt.getStatus().name(),

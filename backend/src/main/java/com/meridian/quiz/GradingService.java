@@ -168,6 +168,31 @@ public class GradingService {
         return true;
     }
 
+    /**
+     * Từng ô trống của câu kéo-thả: nhãn ô -> đúng/sai (chỉ để tô màu lúc xem lại, không đổi cách chấm cả câu).
+     * Ô đúng = mục đặt vào đó có correctTarget trùng nhãn ô; ô phải có mục mà để trống hoặc đặt mục khác = sai.
+     */
+    public java.util.Map<String, Boolean> dragSlotResults(QuestionDetailDto q, JsonNode r) {
+        JsonNode placements = r == null ? null : r.get("placements");
+        java.util.Map<String, Boolean> out = new java.util.LinkedHashMap<>();
+        for (QuestionParts.DragItem d : q.dragItems()) {
+            String target = d.correctTarget() == null ? "" : d.correctTarget().trim();
+            if (!target.isEmpty()) {
+                out.putIfAbsent(target, false);
+            }
+        }
+        if (placements != null) {
+            for (QuestionParts.DragItem d : q.dragItems()) {
+                String chosen = placements.path(String.valueOf(d.id())).asString("").trim();
+                if (chosen.isEmpty()) continue;
+                boolean ok = stringEquals(chosen, d.correctTarget(), false);
+                // 1 ô chỉ chứa 1 mục: mục đúng thì ô đúng, mục sai (kể cả mục gây nhiễu) thì ô sai.
+                out.put(chosen, ok);
+            }
+        }
+        return out;
+    }
+
     private boolean gradeGrid(QuestionDetailDto q, JsonNode r) {
         JsonNode choices = r == null ? null : r.get("choices");
         if (choices == null || q.gridRows().isEmpty()) return false;
