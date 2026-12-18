@@ -118,7 +118,11 @@ function VocabSetContentPreview({ setId, token }: { setId: number; token: string
             {c.cardType === "WORD" ? "Từ vựng" : "Câu ví dụ"}
           </span>
           <span className="min-w-[160px] flex-1 text-sm">{c.text}</span>
-          <audio src={c.audioUrl} controls className="h-8 w-56 shrink-0" />
+          {c.audioUrl ? (
+            <audio src={c.audioUrl} controls className="h-8 w-56 shrink-0" data-testid={`vocab-card-audio-${c.id}`} />
+          ) : (
+            <span className="w-56 shrink-0 text-xs text-faint" data-testid={`vocab-card-no-audio-${c.id}`}>Không có audio mẫu</span>
+          )}
         </div>
       ))}
     </div>

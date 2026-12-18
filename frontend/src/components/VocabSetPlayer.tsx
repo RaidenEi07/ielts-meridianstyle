@@ -117,7 +117,10 @@ export function VocabSetPlayer({ setId, token }: { setId: number; token: string 
 
       <p className="mt-2 text-lg font-semibold">{card.text}</p>
 
-      <audio key={card.audioUrl} src={card.audioUrl} controls className="mt-3 w-full" />
+      {/* Some imported sets have no sample pronunciation (audioUrl = ""). */}
+      {card.audioUrl ? (
+        <audio key={card.audioUrl} src={card.audioUrl} controls className="mt-3 w-full" data-testid="vocab-sample-audio" />
+      ) : null}
 
       {speechCheck.isSupported && (
         <div className="mt-3 flex flex-col items-center gap-1.5 rounded-lg border border-dashed border-border bg-bg p-3">
