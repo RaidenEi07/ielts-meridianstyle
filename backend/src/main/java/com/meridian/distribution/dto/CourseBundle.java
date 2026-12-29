@@ -7,9 +7,9 @@ import tools.jackson.databind.JsonNode;
 
 /**
  * Định dạng gói xuất/nhập 1 khóa học đầy đủ (course, section, quiz, câu hỏi) để điều phối
- * từ web tổng sang web con. Video/phụ đề section giữ nguyên URL tuyệt đối trỏ về web tổng
- * (v1 không đóng gói file media) — cùng quyết định thiết kế áp dụng cho ảnh/audio trong nội
- * dung câu hỏi (stem/passage), nên gói này là JSON thuần, không cần zip như ngân hàng câu hỏi.
+ * từ web tổng sang web con. Gói là JSON thuần (không zip): file audio/ảnh/video vẫn là URL
+ * tuyệt đối của web tổng, nhưng từ v3 web con tự tải các file /uploads/... về máy mình
+ * (xem {@code MediaMirrorService}) — web con chạy https không phát được file http của web tổng.
  */
 public final class CourseBundle {
 
@@ -18,8 +18,12 @@ public final class CourseBundle {
 
     /** v2: thêm groupIntro (tiêu đề nhóm), gridColumns/gridRows (GRID_MATCHING),
      * và masterId (nhận diện câu hỏi ổn định qua các lần gửi lại) — trước đó
-     * cả 3 đều bị rơi mất khi điều phối sang web con. */
-    public static final int FORMAT_VERSION = 2;
+     * cả 3 đều bị rơi mất khi điều phối sang web con.
+     * v3: thêm sourceUploadsBase (web con tự chép file audio/ảnh về máy mình),
+     * bộ thẻ từ vựng của section, cờ ẩn section, 3 cài đặt quiz (xem lại bài,
+     * thanh điều khiển audio, chặn Ctrl+F) và masterId của passage. Mọi trường
+     * mới đều có thể null để web con vẫn nhận được gói v2 cũ. */
+    public static final int FORMAT_VERSION = 3;
 
     public record Manifest(
             int formatVersion,
@@ -28,7 +32,11 @@ public final class CourseBundle {
             List<SectionBundle> sections,
             List<QuestionCategoryBundle> questionCategories,
             List<PassageBundle> passages,
-            List<QuestionBundle> questions) {
+            List<QuestionBundle> questions,
+            /** Địa chỉ gốc chứa /uploads của web tổng (vd http://1.2.3.4:8090) —
+             * web con tải các file /uploads/... dưới địa chỉ này về máy mình rồi
+             * đổi link sang địa chỉ của chính nó. null = không chép file. */
+            String sourceUploadsBase) {
     }
 
     public record CourseCategoryBundle(
@@ -44,14 +52,24 @@ public final class CourseBundle {
 
     public record SectionBundle(
             String title, int sortOrder, String videoUrl, String subtitleUrl,
-            String shortDescription, List<QuizBundle> quizzes) {
+            String shortDescription, List<QuizBundle> quizzes,
+            Boolean hidden, List<VocabSetBundle> vocabSets) {
+    }
+
+    /** 1 bộ thẻ luyện từ vựng của section (xem {@code vocab_sets}). */
+    public record VocabSetBundle(String title, int sortOrder, List<VocabCardBundle> cards) {
+    }
+
+    public record VocabCardBundle(String cardType, String text, String acceptedAnswer, String audioUrl,
+            int sortOrder) {
     }
 
     public record QuizBundle(
             String title, String intro, Integer timeLimitSeconds, int maxAttempts,
             boolean shuffleQuestions, boolean antiCheatEnabled, int maxViolations,
             BigDecimal passMark, String status, int sortOrder,
-            List<QuizPageBundle> pages, List<QuizQuestionBundle> questions) {
+            List<QuizPageBundle> pages, List<QuizQuestionBundle> questions,
+            Boolean allowReviewAfterSubmit, Boolean audioControlsEnabled, Boolean blockBrowserFind) {
     }
 
     /** {@code passageRef} trỏ tới {@link PassageBundle#refId()}, null nếu trang không gắn passage. */
@@ -76,7 +94,9 @@ public final class CourseBundle {
     public record QuestionCategoryBundle(String refId, String name, String description, String parentRef) {
     }
 
-    public record PassageBundle(String refId, String title, String kind, String content, String audioUrl) {
+    /** {@code masterId}: id thật của passage bên web tổng (xem {@code passages.master_passage_id}). */
+    public record PassageBundle(String refId, String title, String kind, String content, String audioUrl,
+            Long masterId) {
     }
 
     /** {@code masterId} là ID THẬT (không phải refId cục bộ trong gói) của câu

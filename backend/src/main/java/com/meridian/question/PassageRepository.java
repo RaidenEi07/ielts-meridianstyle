@@ -9,4 +9,8 @@ public interface PassageRepository extends JpaRepository<Passage, Long> {
     List<Passage> findAllByOrderByCreatedAtDesc();
 
     Optional<Passage> findByTitleIgnoreCase(String title);
+
+    Optional<Passage> findFirstByMasterPassageIdOrderByIdAsc(Long masterPassageId);
+
+    List<Passage> findByTitleIgnoreCaseOrderByIdAsc(String title);
 }

@@ -42,6 +42,10 @@ public class Passage {
     @Column(name = "audio_url", length = 500)
     private String audioUrl;
 
+    /** Web con: id của passage gốc bên web tổng (null với passage soạn tại chỗ), xem V62. */
+    @Column(name = "master_passage_id")
+    private Long masterPassageId;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 

@@ -6,6 +6,7 @@ import com.meridian.catalog.CourseRepository;
 import com.meridian.catalog.CourseSection;
 import com.meridian.catalog.CourseSectionRepository;
 import com.meridian.common.ApiException;
+import com.meridian.config.MeridianProperties;
 import com.meridian.distribution.dto.CourseBundle;
 import com.meridian.question.Passage;
 import com.meridian.question.PassageRepository;
@@ -19,6 +20,10 @@ import com.meridian.quiz.QuizPageRepository;
 import com.meridian.quiz.QuizQuestion;
 import com.meridian.quiz.QuizQuestionRepository;
 import com.meridian.quiz.QuizRepository;
+import com.meridian.vocab.VocabCard;
+import com.meridian.vocab.VocabCardRepository;
+import com.meridian.vocab.VocabSet;
+import com.meridian.vocab.VocabSetRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -40,13 +45,17 @@ public class CourseExportService {
     private final QuestionService questionService;
     private final QuestionCategoryRepository questionCategoryRepository;
     private final PassageRepository passageRepository;
+    private final VocabSetRepository vocabSetRepository;
+    private final VocabCardRepository vocabCardRepository;
+    private final MeridianProperties properties;
     private final ObjectMapper json;
 
     public CourseExportService(CourseRepository courseRepository, CourseSectionRepository sectionRepository,
             QuizRepository quizRepository, QuizPageRepository quizPageRepository,
             QuizQuestionRepository quizQuestionRepository, QuestionService questionService,
             QuestionCategoryRepository questionCategoryRepository, PassageRepository passageRepository,
-            ObjectMapper json) {
+            VocabSetRepository vocabSetRepository, VocabCardRepository vocabCardRepository,
+            MeridianProperties properties, ObjectMapper json) {
         this.courseRepository = courseRepository;
         this.sectionRepository = sectionRepository;
         this.quizRepository = quizRepository;
@@ -55,6 +64,9 @@ public class CourseExportService {
         this.questionService = questionService;
         this.questionCategoryRepository = questionCategoryRepository;
         this.passageRepository = passageRepository;
+        this.vocabSetRepository = vocabSetRepository;
+        this.vocabCardRepository = vocabCardRepository;
+        this.properties = properties;
         this.json = json;
     }
 
@@ -98,11 +110,23 @@ public class CourseExportService {
                         quiz.getTitle(), quiz.getIntro(), quiz.getTimeLimitSeconds(), quiz.getMaxAttempts(),
                         quiz.isShuffleQuestions(), quiz.isAntiCheatEnabled(), quiz.getMaxViolations(),
                         quiz.getPassMark(), quiz.getStatus().name(), quiz.getSortOrder(),
-                        pageBundles, qqBundles));
+                        pageBundles, qqBundles,
+                        quiz.isAllowReviewAfterSubmit(), quiz.isAudioControlsEnabled(),
+                        quiz.isBlockBrowserFind()));
+            }
+            List<CourseBundle.VocabSetBundle> vocabBundles = new ArrayList<>();
+            for (VocabSet set : vocabSetRepository.findBySection_IdOrderBySortOrderAscIdAsc(section.getId())) {
+                List<CourseBundle.VocabCardBundle> cards = new ArrayList<>();
+                for (VocabCard card : vocabCardRepository.findBySet_IdOrderBySortOrderAscIdAsc(set.getId())) {
+                    cards.add(new CourseBundle.VocabCardBundle(card.getCardType().name(), card.getText(),
+                            card.getAcceptedAnswer(), card.getAudioUrl(), card.getSortOrder()));
+                }
+                vocabBundles.add(new CourseBundle.VocabSetBundle(set.getTitle(), set.getSortOrder(), cards));
             }
             sectionBundles.add(new CourseBundle.SectionBundle(
                     section.getTitle(), section.getSortOrder(), section.getVideoUrl(),
-                    section.getSubtitleUrl(), section.getShortDescription(), quizBundles));
+                    section.getSubtitleUrl(), section.getShortDescription(), quizBundles,
+                    section.isHidden(), vocabBundles));
         }
 
         CourseBundle.CourseCategoryBundle categoryBundle = new CourseBundle.CourseCategoryBundle(
@@ -116,7 +140,8 @@ public class CourseExportService {
                 course.getCoverImageUrl(), course.getPrice(), course.getStatus().name());
 
         return new CourseBundle.Manifest(CourseBundle.FORMAT_VERSION, categoryBundle, courseInfo,
-                sectionBundles, categoryBundles, passageBundles, questionBundles);
+                sectionBundles, categoryBundles, passageBundles, questionBundles,
+                properties.getUploads().getPublicBaseUrl());
     }
 
     private Integer pageNumberOf(Long pageId, List<QuizPage> pages) {
@@ -137,7 +162,7 @@ public class CourseExportService {
         String refId = "p" + (refIds.size() + 1);
         refIds.put(passageId, refId);
         bundles.add(new CourseBundle.PassageBundle(refId, passage.getTitle(), passage.getKind().name(),
-                passage.getContent(), passage.getAudioUrl()));
+                passage.getContent(), passage.getAudioUrl(), passage.getId()));
         return refId;
     }
 

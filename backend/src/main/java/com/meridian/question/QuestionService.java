@@ -36,6 +36,7 @@ public class QuestionService {
     private final QuestionGridRowRepository gridRowRepository;
     private final QuestionCategoryRepository categoryRepository;
     private final QuestionTaxonomyService taxonomyService;
+    private final AnswerIdRemapper answerIdRemapper;
     private final ObjectMapper json;
 
     public QuestionService(QuestionRepository questionRepository,
@@ -48,6 +49,7 @@ public class QuestionService {
             QuestionGridRowRepository gridRowRepository,
             QuestionCategoryRepository categoryRepository,
             QuestionTaxonomyService taxonomyService,
+            AnswerIdRemapper answerIdRemapper,
             ObjectMapper json) {
         this.questionRepository = questionRepository;
         this.optionRepository = optionRepository;
@@ -59,6 +61,7 @@ public class QuestionService {
         this.gridRowRepository = gridRowRepository;
         this.categoryRepository = categoryRepository;
         this.taxonomyService = taxonomyService;
+        this.answerIdRemapper = answerIdRemapper;
         this.json = json;
     }
 
@@ -138,6 +141,7 @@ public class QuestionService {
         Question q = requireQuestion(id);
         QuestionType type = parseType(req.type());
         validate(type, req);
+        QuestionDetailDto before = toDetail(q);
 
         applyScalars(q, type, req);
         q.setTags(resolveTags(req.tags()));
@@ -145,7 +149,11 @@ public class QuestionService {
 
         clearChildren(id);
         saveChildren(id, type, req);
-        return toDetail(requireQuestion(id));
+        QuestionDetailDto after = toDetail(requireQuestion(id));
+        // Đáp án vừa được tạo lại với ID mới: đổi ID trong câu trả lời đã nộp cho khớp,
+        // để phần xem lại bài và việc chấm lại không bị sai (xem AnswerIdRemapper).
+        answerIdRemapper.remap(id, before, after);
+        return after;
     }
 
     /**

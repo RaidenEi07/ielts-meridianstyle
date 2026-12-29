@@ -38,6 +38,12 @@ import com.meridian.quiz.dto.QuizDtos.QuizDetailDto;
 import com.meridian.quiz.dto.QuizDtos.QuizPageDto;
 import com.meridian.quiz.dto.QuizRequests;
 import com.meridian.user.UserRepository;
+import com.meridian.vocab.VocabCard;
+import com.meridian.vocab.VocabCardRepository;
+import com.meridian.vocab.VocabSet;
+import com.meridian.vocab.VocabSetRepository;
+import java.math.BigDecimal;
+import java.util.Objects;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -76,6 +82,8 @@ public class CourseImportService {
     private final QuizService quizService;
     private final QuestionService questionService;
     private final QuestionTaxonomyService questionTaxonomyService;
+    private final VocabSetRepository vocabSetRepository;
+    private final VocabCardRepository vocabCardRepository;
     private final Environment env;
 
     public CourseImportService(CourseCategoryRepository courseCategoryRepository,
@@ -85,6 +93,7 @@ public class CourseImportService {
             PassageRepository passageRepository, QuestionRepository questionRepository,
             UserRepository userRepository, CatalogService catalogService, QuizService quizService,
             QuestionService questionService, QuestionTaxonomyService questionTaxonomyService,
+            VocabSetRepository vocabSetRepository, VocabCardRepository vocabCardRepository,
             Environment env) {
         this.courseCategoryRepository = courseCategoryRepository;
         this.courseRepository = courseRepository;
@@ -99,6 +108,8 @@ public class CourseImportService {
         this.quizService = quizService;
         this.questionService = questionService;
         this.questionTaxonomyService = questionTaxonomyService;
+        this.vocabSetRepository = vocabSetRepository;
+        this.vocabCardRepository = vocabCardRepository;
         this.env = env;
     }
 
@@ -184,16 +195,47 @@ public class CourseImportService {
         int passagesCreated = 0;
         int passagesReused = 0;
         for (CourseBundle.PassageBundle pb : manifest.passages()) {
-            Optional<Passage> existing = passageRepository.findByTitleIgnoreCase(pb.title());
-            if (existing.isPresent()) {
-                passageIdByRef.put(pb.refId(), existing.get().getId());
+            QuestionBankRequests.UpsertPassage preq =
+                    new QuestionBankRequests.UpsertPassage(pb.title(), pb.kind(), pb.content(), pb.audioUrl());
+            // Nhận diện theo masterId (gói v3) — trước đây chỉ dò theo TIÊU ĐỀ nên các bài đọc
+            // khác nhau cùng tên (vd 25 bài "Part 4") bị gộp vào 1 bài, và nội dung sửa bên web
+            // tổng không bao giờ được cập nhật. Không có masterId khớp: chỉ dùng lại bài cùng
+            // tiêu đề khi nội dung + audio GIỐNG HỆT, còn lại tạo bài mới (bài cũ bị gộp nhầm
+            // vẫn nằm đó cho các lượt làm bài cũ, chỉ không còn được trang/câu hỏi nào trỏ tới).
+            Passage match = pb.masterId() != null
+                    ? passageRepository.findFirstByMasterPassageIdOrderByIdAsc(pb.masterId()).orElse(null)
+                    : null;
+            if (match == null) {
+                match = passageRepository.findByTitleIgnoreCaseOrderByIdAsc(pb.title()).stream()
+                        .filter(p -> (pb.masterId() == null || p.getMasterPassageId() == null)
+                                && Objects.equals(p.getContent(), pb.content())
+                                && Objects.equals(p.getAudioUrl(), pb.audioUrl())
+                                && p.getKind().name().equalsIgnoreCase(pb.kind()))
+                        .findFirst().orElse(null);
+            }
+            Long passageId;
+            if (match != null) {
+                boolean changed = !Objects.equals(match.getTitle(), pb.title())
+                        || !Objects.equals(match.getContent(), pb.content())
+                        || !Objects.equals(match.getAudioUrl(), pb.audioUrl())
+                        || !match.getKind().name().equalsIgnoreCase(pb.kind());
+                if (changed) {
+                    questionTaxonomyService.updatePassage(match.getId(), preq);
+                }
+                passageId = match.getId();
                 passagesReused++;
             } else {
-                PassageDto created = questionTaxonomyService.createPassage(
-                        new QuestionBankRequests.UpsertPassage(pb.title(), pb.kind(), pb.content(), pb.audioUrl()));
-                passageIdByRef.put(pb.refId(), created.id());
+                passageId = questionTaxonomyService.createPassage(preq).id();
                 passagesCreated++;
             }
+            if (pb.masterId() != null) {
+                Passage entity = passageRepository.findById(passageId).orElseThrow();
+                if (!pb.masterId().equals(entity.getMasterPassageId())) {
+                    entity.setMasterPassageId(pb.masterId());
+                    passageRepository.save(entity);
+                }
+            }
+            passageIdByRef.put(pb.refId(), passageId);
         }
 
         Map<String, Long> questionIdByRef = new HashMap<>();
@@ -230,6 +272,12 @@ public class CourseImportService {
                     warnings.add("Câu hỏi \"" + qb.name()
                             + "\" đã bị sửa cục bộ ở web con — bỏ qua cập nhật từ web tổng để không ghi đè bản đã sửa.");
                     questionIdByRef.put(qb.refId(), existing.getId());
+                    continue;
+                }
+                if (sameContent(questionService.getQuestion(existing.getId()), req)) {
+                    // Không đổi gì: không ghi lại (ghi lại sẽ tạo lại toàn bộ đáp án).
+                    questionIdByRef.put(qb.refId(), existing.getId());
+                    questionsReused++;
                     continue;
                 }
                 try {
@@ -286,6 +334,8 @@ public class CourseImportService {
         int sectionsReused = 0;
         int quizzesCreated = 0;
         int quizzesReused = 0;
+        int vocabSetsCreated = 0;
+        int vocabCardsWritten = 0;
         List<CourseSection> existingSections = sectionRepository.findByCourseIdOrderBySortOrderAscIdAsc(courseId);
         for (CourseBundle.SectionBundle sb : manifest.sections()) {
             CourseSection matchedSection = existingSections.stream()
@@ -294,14 +344,22 @@ public class CourseImportService {
             Long sectionId;
             if (matchedSection != null) {
                 catalogService.updateSection(actorId, matchedSection.getId(), new CourseRequests.UpdateSection(
-                        sb.title(), sb.sortOrder(), sb.videoUrl(), sb.subtitleUrl(), sb.shortDescription(), null, null));
+                        sb.title(), sb.sortOrder(), sb.videoUrl(), sb.subtitleUrl(), sb.shortDescription(),
+                        sb.hidden(), null));
                 sectionId = matchedSection.getId();
                 sectionsReused++;
             } else {
                 SectionDto created = catalogService.createSection(actorId, courseId, new CourseRequests.CreateSection(
-                        sb.title(), sb.sortOrder(), sb.videoUrl(), sb.subtitleUrl(), sb.shortDescription(), null));
+                        sb.title(), sb.sortOrder(), sb.videoUrl(), sb.subtitleUrl(), sb.shortDescription(),
+                        sb.hidden()));
                 sectionId = created.id();
                 sectionsCreated++;
+            }
+
+            if (sb.vocabSets() != null) {
+                int[] v = importVocabSets(sectionId, sb.vocabSets());
+                vocabSetsCreated += v[0];
+                vocabCardsWritten += v[1];
             }
 
             List<Quiz> existingQuizzes = quizRepository.findBySectionIdOrderBySortOrderAscIdAsc(sectionId);
@@ -314,15 +372,20 @@ public class CourseImportService {
                     quizService.updateQuiz(actorId, matchedQuiz.getId(), new QuizRequests.UpdateQuiz(
                             qb.title(), qb.intro(), qb.timeLimitSeconds(), qb.maxAttempts(),
                             qb.shuffleQuestions(), qb.antiCheatEnabled(), qb.maxViolations(),
-                            qb.passMark(), qb.status(), null, null, null, null));
+                            qb.passMark(), qb.status(), qb.allowReviewAfterSubmit(), qb.audioControlsEnabled(),
+                            null, qb.blockBrowserFind()));
                     quizId = matchedQuiz.getId();
                     quizzesReused++;
                 } else {
                     QuizDetailDto created = quizService.createQuiz(actorId, new QuizRequests.CreateQuiz(
                             sectionId, qb.title(), qb.intro(), qb.timeLimitSeconds(), qb.maxAttempts(),
                             qb.shuffleQuestions(), qb.antiCheatEnabled(), qb.maxViolations(),
-                            qb.passMark(), qb.status(), null, null));
+                            qb.passMark(), qb.status(), qb.allowReviewAfterSubmit(), qb.audioControlsEnabled()));
                     quizId = created.quiz().id();
+                    if (Boolean.TRUE.equals(qb.blockBrowserFind())) {
+                        quizService.updateQuiz(actorId, quizId, new QuizRequests.UpdateQuiz(
+                                null, null, null, null, null, null, null, null, null, null, null, null, true));
+                    }
                     quizzesCreated++;
                 }
 
@@ -361,6 +424,10 @@ public class CourseImportService {
             }
         }
 
+        if (vocabSetsCreated + vocabCardsWritten > 0) {
+            warnings.add(0, "Từ vựng: " + vocabSetsCreated + " bộ thẻ mới, " + vocabCardsWritten
+                    + " thẻ được tạo/cập nhật.");
+        }
         return new CourseImportSummaryDto(
                 categoryReused ? 0 : 1, categoryReused ? 1 : 0,
                 courseCreated,
@@ -370,6 +437,114 @@ public class CourseImportService {
                 passagesCreated, passagesReused,
                 questionsCreated, questionsReused, questionsUpdated,
                 warnings);
+    }
+
+    /**
+     * Ghép bộ thẻ từ vựng theo TIÊU ĐỀ trong section, thẻ theo VỊ TRÍ trong bộ: thẻ cũ được sửa
+     * tại chỗ (giữ id, nên bài ghi âm học viên đã nộp vẫn gắn đúng thẻ), thẻ thừa chỉ bị xóa
+     * khi bên web tổng đã bỏ bớt. Trả về {số bộ mới, số thẻ đã tạo/sửa}.
+     */
+    private int[] importVocabSets(Long sectionId, List<CourseBundle.VocabSetBundle> sets) {
+        CourseSection section = sectionRepository.findById(sectionId).orElseThrow();
+        List<VocabSet> existingSets = vocabSetRepository.findBySection_IdOrderBySortOrderAscIdAsc(sectionId);
+        int setsCreated = 0;
+        int cardsWritten = 0;
+        for (CourseBundle.VocabSetBundle vb : sets) {
+            VocabSet set = existingSets.stream()
+                    .filter(x -> x.getTitle().equalsIgnoreCase(vb.title()))
+                    .findFirst().orElse(null);
+            if (set == null) {
+                set = new VocabSet();
+                set.setSection(section);
+                setsCreated++;
+            }
+            set.setTitle(vb.title());
+            set.setSortOrder(vb.sortOrder());
+            set = vocabSetRepository.save(set);
+
+            List<VocabCard> cards = new ArrayList<>(vocabCardRepository.findBySet_IdOrderBySortOrderAscIdAsc(set.getId()));
+            List<CourseBundle.VocabCardBundle> wanted = vb.cards() != null ? vb.cards() : List.of();
+            for (int i = 0; i < wanted.size(); i++) {
+                CourseBundle.VocabCardBundle cb = wanted.get(i);
+                VocabCard card = i < cards.size() ? cards.get(i) : new VocabCard();
+                VocabCard.CardType type = parseCardType(cb.cardType());
+                boolean changed = card.getId() == null
+                        || card.getCardType() != type
+                        || !Objects.equals(card.getText(), cb.text())
+                        || !Objects.equals(card.getAcceptedAnswer(), cb.acceptedAnswer())
+                        || !Objects.equals(card.getAudioUrl(), cb.audioUrl() != null ? cb.audioUrl() : "")
+                        || card.getSortOrder() != cb.sortOrder();
+                if (changed) {
+                    card.setSet(set);
+                    card.setCardType(type);
+                    card.setText(cb.text() != null ? cb.text() : "");
+                    card.setAcceptedAnswer(cb.acceptedAnswer());
+                    card.setAudioUrl(cb.audioUrl() != null ? cb.audioUrl() : "");
+                    card.setSortOrder(cb.sortOrder());
+                    vocabCardRepository.save(card);
+                    cardsWritten++;
+                }
+            }
+            if (cards.size() > wanted.size()) {
+                vocabCardRepository.deleteAll(cards.subList(wanted.size(), cards.size()));
+            }
+        }
+        return new int[] {setsCreated, cardsWritten};
+    }
+
+    private VocabCard.CardType parseCardType(String raw) {
+        try {
+            return raw != null ? VocabCard.CardType.valueOf(raw) : VocabCard.CardType.WORD;
+        } catch (IllegalArgumentException e) {
+            return VocabCard.CardType.WORD;
+        }
+    }
+
+    /** Câu hỏi bên web con đã giống hệt bản mới gửi sang (bỏ qua id của từng đáp án). */
+    private boolean sameContent(QuestionDetailDto d, QuestionUpsertRequest r) {
+        return Objects.equals(d.categoryId(), r.categoryId())
+                && d.type().equalsIgnoreCase(r.type())
+                && Objects.equals(d.name(), r.name())
+                && Objects.equals(d.stem(), r.stem())
+                && Objects.equals(d.passageId(), r.passageId())
+                && Objects.equals(d.answerParagraphIndex(), r.answerParagraphIndex())
+                && Objects.equals(d.explanation(), r.explanation())
+                && sameMark(d.defaultMark(), r.defaultMark())
+                && Objects.equals(nn(d.settings()), nn(r.settings()))
+                && Objects.equals(new java.util.HashSet<>(nz(d.tags())), new java.util.HashSet<>(nz(r.tags())))
+                && nz(d.options()).stream().map(o -> o.withoutId()).toList()
+                        .equals(nz(r.options()).stream().map(o -> o.withoutId()).toList())
+                && nz(d.matchingPairs()).stream().map(o -> o.withoutId()).toList()
+                        .equals(nz(r.matchingPairs()).stream().map(o -> o.withoutId()).toList())
+                && nz(d.dragItems()).stream().map(o -> o.withoutId()).toList()
+                        .equals(nz(r.dragItems()).stream().map(o -> o.withoutId()).toList())
+                && nz(d.dragZones()).stream().map(o -> o.withoutId()).toList()
+                        .equals(nz(r.dragZones()).stream().map(o -> o.withoutId()).toList())
+                && nz(d.clozeSubAnswers()).stream().map(CourseImportService::cloze).toList()
+                        .equals(nz(r.clozeSubAnswers()).stream().map(CourseImportService::cloze).toList())
+                && nz(d.gridColumns()).stream().map(o -> o.withoutId()).toList()
+                        .equals(nz(r.gridColumns()).stream().map(o -> o.withoutId()).toList())
+                && nz(d.gridRows()).stream().map(o -> o.withoutId()).toList()
+                        .equals(nz(r.gridRows()).stream().map(o -> o.withoutId()).toList());
+    }
+
+    /** JSON null trong gói đọc ra thành NullNode, còn đọc từ DB là null — coi như nhau. */
+    private static tools.jackson.databind.JsonNode nn(tools.jackson.databind.JsonNode n) {
+        return n == null || n.isNull() || n.isMissingNode() ? null : n;
+    }
+
+    private static com.meridian.question.dto.QuestionParts.ClozeSubAnswer cloze(
+            com.meridian.question.dto.QuestionParts.ClozeSubAnswer c) {
+        return new com.meridian.question.dto.QuestionParts.ClozeSubAnswer(null, c.subIndex(), c.subType(),
+                nn(c.acceptedAnswers()), nn(c.options()), c.sortOrder(), c.caseSensitive());
+    }
+
+    private static boolean sameMark(BigDecimal a, BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
+    }
+
+    private static <T> List<T> nz(List<T> l) {
+        return l != null ? l : List.of();
     }
 
     private UUID resolveActorId() {
