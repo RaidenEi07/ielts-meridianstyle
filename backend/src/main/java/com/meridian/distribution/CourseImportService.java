@@ -31,6 +31,7 @@ import com.meridian.question.dto.QuestionDetailDto;
 import com.meridian.question.dto.QuestionUpsertRequest;
 import com.meridian.quiz.Quiz;
 import com.meridian.quiz.QuizQuestion;
+import com.meridian.quiz.QuizAttemptAnswerRepository;
 import com.meridian.quiz.QuizQuestionRepository;
 import com.meridian.quiz.QuizRepository;
 import com.meridian.quiz.QuizService;
@@ -84,6 +85,7 @@ public class CourseImportService {
     private final QuestionTaxonomyService questionTaxonomyService;
     private final VocabSetRepository vocabSetRepository;
     private final VocabCardRepository vocabCardRepository;
+    private final QuizAttemptAnswerRepository attemptAnswerRepository;
     private final Environment env;
 
     public CourseImportService(CourseCategoryRepository courseCategoryRepository,
@@ -94,7 +96,7 @@ public class CourseImportService {
             UserRepository userRepository, CatalogService catalogService, QuizService quizService,
             QuestionService questionService, QuestionTaxonomyService questionTaxonomyService,
             VocabSetRepository vocabSetRepository, VocabCardRepository vocabCardRepository,
-            Environment env) {
+            QuizAttemptAnswerRepository attemptAnswerRepository, Environment env) {
         this.courseCategoryRepository = courseCategoryRepository;
         this.courseRepository = courseRepository;
         this.sectionRepository = sectionRepository;
@@ -110,6 +112,7 @@ public class CourseImportService {
         this.questionTaxonomyService = questionTaxonomyService;
         this.vocabSetRepository = vocabSetRepository;
         this.vocabCardRepository = vocabCardRepository;
+        this.attemptAnswerRepository = attemptAnswerRepository;
         this.env = env;
     }
 
@@ -295,8 +298,13 @@ public class CourseImportService {
             // Không có masterId khớp — dò theo tên (tương thích ngược với gói
             // định dạng v1, hoặc lần đầu gửi câu hỏi này). Nếu tìm thấy, gán
             // bù masterId ngay để lần gửi lại SAU nhận diện ổn định.
-            Optional<Question> byName =
-                    questionRepository.findByCategoryIdAndNameIgnoreCase(categoryId, qb.name());
+            // Chỉ ghép theo tên với câu CHƯA gắn masterId nào: 2 câu khác nhau bên web tổng
+            // trùng tên trong cùng danh mục từng bị ghép chung vào 1 câu bên web con (câu sau
+            // còn ghi đè masterId của câu trước), làm 1 quiz hiện nhầm câu của quiz khác.
+            Optional<Question> byName = questionRepository
+                    .findByCategoryIdAndNameIgnoreCaseOrderByIdAsc(categoryId, qb.name()).stream()
+                    .filter(q -> qb.masterId() == null || q.getMasterQuestionId() == null)
+                    .findFirst();
             if (byName.isPresent()) {
                 if (qb.masterId() != null) {
                     Question entity = byName.get();
@@ -335,6 +343,7 @@ public class CourseImportService {
         int quizzesCreated = 0;
         int quizzesReused = 0;
         int vocabSetsCreated = 0;
+        int staleRemoved = 0;
         int vocabCardsWritten = 0;
         List<CourseSection> existingSections = sectionRepository.findByCourseIdOrderBySortOrderAscIdAsc(courseId);
         for (CourseBundle.SectionBundle sb : manifest.sections()) {
@@ -389,6 +398,7 @@ public class CourseImportService {
                     quizzesCreated++;
                 }
 
+                java.util.Set<Long> keptQuizQuestionIds = new java.util.HashSet<>();
                 Map<Integer, Long> pageIdByNumber = new HashMap<>();
                 for (CourseBundle.QuizPageBundle pb : qb.pages()) {
                     Long passageId = pb.passageRef() != null ? passageIdByRef.get(pb.passageRef()) : null;
@@ -419,11 +429,28 @@ public class CourseImportService {
                     qq.setMark(qqb.mark());
                     qq.setSortOrder(qqb.sortOrder());
                     qq.setGroupIntro(qqb.groupIntro());
-                    quizQuestionRepository.save(qq);
+                    keptQuizQuestionIds.add(quizQuestionRepository.save(qq).getId());
+                }
+                // Câu đã bị bỏ khỏi quiz bên web tổng (hoặc từng bị gắn nhầm): gỡ khỏi quiz bên
+                // web con nếu chưa có học viên nào trả lời; đã có bài làm thì giữ lại để không
+                // mất kết quả (xóa quiz_question sẽ xóa luôn các câu trả lời) và báo lại.
+                for (QuizQuestion stale : quizQuestionRepository.findByQuizIdOrderBySortOrderAscIdAsc(quizId)) {
+                    if (keptQuizQuestionIds.contains(stale.getId())) {
+                        continue;
+                    }
+                    if (attemptAnswerRepository.existsByQuizQuestionId(stale.getId())) {
+                        warnings.add("Quiz \"" + qb.title() + "\": giữ lại 1 câu không còn trong bản của web tổng vì đã có học viên làm.");
+                    } else {
+                        quizQuestionRepository.delete(stale);
+                        staleRemoved++;
+                    }
                 }
             }
         }
 
+        if (staleRemoved > 0) {
+            warnings.add(0, "Đã gỡ " + staleRemoved + " câu khỏi quiz vì không còn trong bản của web tổng.");
+        }
         if (vocabSetsCreated + vocabCardsWritten > 0) {
             warnings.add(0, "Từ vựng: " + vocabSetsCreated + " bộ thẻ mới, " + vocabCardsWritten
                     + " thẻ được tạo/cập nhật.");

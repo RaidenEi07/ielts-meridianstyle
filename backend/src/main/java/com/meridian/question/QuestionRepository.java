@@ -34,6 +34,8 @@ public interface QuestionRepository extends JpaRepository<Question, Long> {
 
     Optional<Question> findByCategoryIdAndNameIgnoreCase(Long categoryId, String name);
 
+    List<Question> findByCategoryIdAndNameIgnoreCaseOrderByIdAsc(Long categoryId, String name);
+
     Optional<Question> findByMasterQuestionId(Long masterQuestionId);
 
     /** Chỉ CourseImportService gọi, NGAY SAU khi ghi xong nội dung mới nhất
